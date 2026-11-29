@@ -3,6 +3,8 @@
  * telas sem monitor e para gerar docs/images/ui/. */
 #define _DEFAULT_SOURCE
 #include "screenshot.h"
+#include "../games/game.h"
+#include "perf.h"
 #include <stdio.h>
 
 #if !BIGFOSTON_SCREENSHOT
@@ -69,6 +71,7 @@ static void pump(uint32_t ms)
 {
     uint32_t end = now_ms() + ms;
     do {
+        perf_tick_refresh();                          /* o relógio do LVGL anda (perf.h) */
         lv_timer_handler();
         usleep(5000);
     } while((int32_t)(end - now_ms()) > 0);
@@ -933,10 +936,51 @@ int screenshot_run(const char *dir)
     scr_brp_demo("HOST 192.168.7.1|1|0|0|7.1.431.-1");
     scr_brp_demo("APP 1|01 - Monitor"); scr_brp_demo("APP 2|Desktop"); scr_brp_demo("APP 3|Desktop Low");
     scr_brp_demo("APP 4|Steam Big Picture"); scr_brp_demo("APPS fim"); pump(100); shot("40c-brp-apps");
+    /* um app ficou aberto no computador: Continuar nele, Trocar nos outros */
+    scr_brp_demo("HOST 192.168.7.1|1|1|2|7.1.431.-1");
+    scr_brp_demo("APP 1|01 - Monitor"); scr_brp_demo("APP 2|Desktop"); scr_brp_demo("APP 3|Desktop Low");
+    scr_brp_demo("APP 4|Steam Big Picture"); scr_brp_demo("APPS fim"); pump(100); shot("40c2-brp-app-aberto");
+    scr_brp_demo("HOST 192.168.7.1|1|0|0|7.1.431.-1");
+    scr_brp_demo("APP 1|01 - Monitor"); scr_brp_demo("APP 2|Desktop"); scr_brp_demo("APP 3|Desktop Low");
+    scr_brp_demo("APP 4|Steam Big Picture"); scr_brp_demo("APPS fim"); pump(100);
     scr_brp_demo("+video");         pump(100); shot("40f-brp-imagem");
     scr_brp_demo("+full");          pump(400);
     scr_brp_demo("+bar");           pump(400); shot("40g-brp-tela-cheia-barra");
     scr_brp_demo("+window");        pump(100);
+    /* jogos nativos (games/): título, partida, pausa e fim, com semente fixa */
+    go(SCR_GAME, GAME_BIGBLOCKS); pump(300); shot("60-bigblocks-titulo");
+    {
+        static const char *const moves[] = {
+            "seed 7", "btn A", "-", "btn LEFT", "btn LEFT", "btn LEFT", "btn LEFT", "btn B",
+            "btn RIGHT", "btn RIGHT", "btn RIGHT", "btn RIGHT", "btn B", "btn B",
+            "btn LEFT", "btn LEFT", "btn A", "btn B", "btn RIGHT", "btn RIGHT", "btn B",
+            "btn X", "btn LEFT", "btn B", "-", "-", "-", "-",
+        };
+        for(size_t i = 0; i < sizeof moves / sizeof moves[0]; i++) { if(moves[i][0] != '-') game_demo(moves[i]); pump(40); }
+        pump(500);                      shot("60b-bigblocks-partida");
+        game_demo("pause"); pump(100);  shot("60c-bigblocks-pausa");
+        game_demo("btn A"); pump(100);
+        for(int i = 0; i < 40; i++) { game_demo("btn B"); pump(40); }
+        pump(400);                      shot("60d-bigblocks-fim");
+    }
+    go(SCR_GAME, GAME_BIGPULSE); pump(1500); shot("61-bigpulse-demonstracao");
+    game_demo("seed 3"); game_demo("tap 400 240"); pump(1700);   /* PRONTO... e JÁ! */
+    shot("61b-bigpulse-partida");
+    game_demo("pause"); pump(100);      shot("61c-bigpulse-pausa");
+    game_demo("btn A"); pump(100);
+    game_demo("btn A"); pump(80); game_demo("btn A"); pump(80);  /* fora do tubo: fim */
+    pump(900);                          shot("61d-bigpulse-fim");
+    go(SCR_GAME, GAME_NEURO); pump(1500); shot("62-neuro-titulo");
+    game_demo("btn DOWN"); pump(80); game_demo("btn A"); pump(300); shot("62b-neuro-como-jogar");
+    game_demo("btn B"); pump(200);
+    game_demo("nd sector 0"); pump(1000);    shot("62c-neuro-setor");
+    game_demo("nd auto"); pump(6500);        shot("62d-neuro-partida");
+    game_demo("pause"); pump(100);           shot("62e-neuro-pausa");
+    game_demo("btn A"); pump(100);
+    game_demo("nd sector 3"); game_demo("nd auto"); game_demo("nd boss"); pump(3500); shot("62f-neuro-chefe");
+    game_demo("nd sector 8"); game_demo("nd auto"); game_demo("nd boss"); pump(3500); shot("62g-neuro-overmind");
+    game_demo("nd sector 2"); pump(200); game_demo("nd over"); pump(2400); shot("62h-neuro-fim");
+    game_demo("nd demo 5"); pump(5000);      shot("62i-neuro-demonstracao");
     go(SCR_POWER, 0);               shot("17-potencia");
     scroll_content_end();           shot("17b-potencia-plano");
     go(SCR_PERF, 0);                shot("17c-desempenho");

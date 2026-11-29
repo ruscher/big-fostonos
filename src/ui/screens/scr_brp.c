@@ -27,6 +27,7 @@
 #include "../core/apps.h"
 #include "../core/gamepad.h"
 #include "../core/padmap.h"
+#include "../core/tapqueue.h"
 #include "../core/settings.h"
 #include "../core/perfui.h"
 #include "../widgets/dialog.h"
@@ -35,6 +36,7 @@
 #include <stdint.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/prctl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,6 +87,8 @@ static int inlen;
 static struct { int id; char name[64]; } apps[MAXAPPS];
 static int napps;
 static bool host_ok, host_paired, host_busy, apps_done, streaming, starting;
+/* o app aberto no Sunshine (0: nenhum) e o que espera ele fechar para abrir (Trocar de app) */
+static int host_game, pending_app;
 static char host_err[120], host_ver[32];
 static int cur_app = -1;
 
@@ -112,9 +116,14 @@ static bool eng_start(char *err, size_t errn)
     int in[2], out[2];
     if(pipe2(in, O_CLOEXEC)) return false;
     if(pipe2(out, O_CLOEXEC)) { close(in[0]); close(in[1]); return false; }
+    pid_t parent = getpid();
     pid_t p = fork();
     if(p < 0) { close(in[0]); close(in[1]); close(out[0]); close(out[1]); return false; }
     if(p == 0) {
+        /* a interface caiu (o vigia, watchdog.c, ou um reinício): o motor sai junto; senão o último
+         * quadro dele ficava por cima da interface nova (visto ao reiniciar o shell na sessão) */
+        prctl(PR_SET_PDEATHSIG, SIGTERM);
+        if(getppid() != parent) _exit(0);
         dup2(in[0], 0);
         dup2(out[1], 1);
         /* diagnóstico: o stderr do motor em /tmp (RAM, só root); detalhado só com o arquivo
@@ -165,13 +174,9 @@ static void eng_stop(void)
 static int sent_b = -1, sent_lt, sent_rt, sent_lx, sent_ly, sent_rx, sent_ry;
 static char phys_name[64];
 
-static void pad_flush(bool force)
+/* uma leitura do controle (a próxima troca de cada botão) e o PAD, se mudou */
+static void pad_send(bool force)
 {
-    if(!streaming) {                                     /* o toque do menu não vira aperto no PC */
-        bool drop[PC__NBTN];
-        if(gamepad_count() > 0) gamepad_buttons_take(0, drop);
-        return;
-    }
     int b = 0, lt = 0, rt = 0, lx = 0, ly = 0, rx = 0, ry = 0;
     phys_name[0] = 0;
     gp_info_t gi;
@@ -198,6 +203,37 @@ static void pad_flush(bool force)
        rx == sent_rx && ry == sent_ry) return;
     sent_b = bb; sent_lt = lt; sent_rt = rt; sent_lx = lx; sent_ly = ly; sent_rx = rx; sent_ry = ry;
     eng_send("PAD %d %d %d %d %d %d %d", bb, lt, rt, lx, ly, rx, ry);
+}
+
+/* o controle ao PC: cada leitura entrega uma troca por botão, então lê até a fila esvaziar (um
+ * PAD por troca, o relay espaça, padhold.h); fora da sessão descarta (o toque do menu não vira
+ * aperto no PC) */
+static void pad_flush(bool force)
+{
+    bool drop[PC__NBTN];
+    for(int n = 0; n < 2 * TAPQ_MAX + 1; n++) {
+        if(!streaming) { if(gamepad_count() > 0) gamepad_buttons_take(0, drop); }
+        else pad_send(force);
+        force = false;
+        if(!gamepad_buttons_pending(0)) break;
+    }
+}
+
+/* um evento do controle (gamepad_capture): manda logo depois de o gamepad.c tratar o evento, em
+ * vez de conferir a cada 8 ms (125 vezes por segundo, mesmo parado) */
+static bool pad_queued;
+
+static void pad_async(void *ud)
+{
+    (void)ud;
+    pad_queued = false;
+    pad_flush(false);
+}
+
+static void pad_obs(int slot, uint16_t type, uint16_t code, int32_t value)
+{
+    (void)slot; (void)type; (void)code; (void)value;
+    if(!pad_queued && lv_async_call(pad_async, NULL) == LV_RESULT_OK) pad_queued = true;
 }
 
 static void release_all(void);
@@ -269,6 +305,29 @@ static void start_app(int id)
 
 static void on_app(lv_event_t *e) { start_app((int)(intptr_t)lv_event_get_user_data(e)); }
 
+static const char *app_name(int id)
+{
+    for(int i = 0; i < napps; i++) if(apps[i].id == id) return apps[i].name;
+    return NULL;
+}
+
+/* Outro app está aberto no computador: o START retomaria aquele (o Sunshine só retoma o que está
+ * aberto), então fecha antes e abre o escolhido quando o HOST disser que está livre */
+static void switch_answer(int b, void *ud)
+{
+    if(b == 0) { pending_app = (int)(intptr_t)ud; eng_send("QUITAPP"); }
+}
+
+static void on_app_switch(lv_event_t *e)
+{
+    int id = (int)(intptr_t)lv_event_get_user_data(e);
+    static char body[256];
+    const char *cur = app_name(host_game), *want = app_name(id);
+    snprintf(body, sizeof body, tr(S_BRP_SWITCH_BODY), cur ? cur : "?", want ? want : "?");
+    const char *b[2] = { tr(S_BRP_SWITCH_YES), tr(S_CANCEL) };
+    dialog_open(BF_SYMBOL_ALERT, lv_color_hex(C_BRP), tr(S_BRP_SWITCH), body, b, 2, 1, 0, switch_answer, (void *)(intptr_t)id);
+}
+
 static void quit_answer(int b, void *ud)
 {
     (void)ud;
@@ -314,8 +373,13 @@ static void build_home(void)
     bf_label(col, b, BF_FONT_M, p->text);
     if(host_err[0]) snprintf(b, sizeof b, tr(S_BRP_NO_HOST), HOST_USB);
     else if(!host_ok) snprintf(b, sizeof b, "%s", tr(S_BRP_CHECKING));
-    else snprintf(b, sizeof b, "Sunshine %s  ·  %s%s", host_ver, host_paired ? tr(S_BRP_PAIRED) : tr(S_BRP_NOT_PAIRED),
-                  host_busy ? tr(S_BRP_BUSY) : "");
+    else {
+        char busy[96] = "";
+        const char *running = host_busy ? app_name(host_game) : NULL;
+        if(running) snprintf(busy, sizeof busy, tr(S_BRP_RUNNING), running);
+        else if(host_busy) snprintf(busy, sizeof busy, "%s", tr(S_BRP_BUSY));
+        snprintf(b, sizeof b, "Sunshine %s  ·  %s%s", host_ver, host_paired ? tr(S_BRP_PAIRED) : tr(S_BRP_NOT_PAIRED), busy);
+    }
     lv_obj_t *l = st_lbl = bf_label(col, b, BF_FONT_S, host_err[0] ? p->warning : p->text_dim);
     lv_obj_set_width(l, LV_PCT(100));
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
@@ -345,8 +409,11 @@ static void build_home(void)
             lv_obj_t *ar = row(ac);
             lv_obj_t *an = bf_label(ar, apps[i].name, BF_FONT_M, p->text);
             lv_obj_set_flex_grow(an, 1);
-            lv_obj_t *bv = bf_button(ar, LV_SYMBOL_PLAY, tr(S_BRP_OPEN), 1);
-            lv_obj_add_event_cb(bv, on_app, LV_EVENT_CLICKED, (void *)(intptr_t)apps[i].id);
+            /* o que está aberto no computador continua de onde parou; outro pede para trocar */
+            bool running = host_busy && apps[i].id == host_game;
+            lv_obj_t *bv = bf_button(ar, running ? LV_SYMBOL_REFRESH : LV_SYMBOL_PLAY, tr(running ? S_BRP_RESUME : S_BRP_OPEN), 1);
+            lv_obj_add_event_cb(bv, host_busy && !running && host_game ? on_app_switch : on_app, LV_EVENT_CLICKED,
+                                (void *)(intptr_t)apps[i].id);
         }
         lv_obj_t *qt = bf_label(pg, tr(S_BRP_Q_TITLE), BF_FONT_S, p->text_dim);
         lv_obj_set_style_pad_top(qt, BF_SP_M, 0);
@@ -688,7 +755,7 @@ static void build(void)
     st_lbl = pin_lbl = video_box = rclick_btn = drag_btn = fs_btn_lbl = NULL;
     pressing = false;
     /* na sessão o controle físico vai ao PC; o vídeo só é desenhado na vista dele */
-    gamepad_capture(view == V_VIDEO, NULL);
+    gamepad_capture(view == V_VIDEO, view == V_VIDEO ? pad_obs : NULL);
     eng_send("SHOW %d", view == V_VIDEO ? 1 : 0);
     if(view == V_VIDEO) build_video();
     else if(view == V_HOME) build_home();
@@ -711,14 +778,21 @@ static void on_line(char *l)
         if(f[1]) paired = atoi(f[1]);
         if(f[2]) busy = atoi(f[2]);
         if(f[3]) cur = atoi(f[3]);
-        (void)cur;
         snprintf(host_ver, sizeof host_ver, "%s", f[4] ? f[4] : "");
         char *dot = strstr(host_ver, ".-1");               /* "7.1.431.-1" */
         if(dot) *dot = 0;
         host_ok = true;
         host_paired = paired;
         host_busy = busy;
+        host_game = busy ? cur : 0;
         host_err[0] = 0;
+        if(pending_app && !busy && paired) {             /* Trocar de app: fechou, abre o escolhido */
+            int id = pending_app;
+            pending_app = 0;
+            start_app(id);
+            return;
+        }
+        pending_app = 0;
         napps = 0;
         apps_done = false;
         if(paired) eng_send("APPS");
@@ -814,7 +888,7 @@ static void io_tick(lv_timer_t *t)
 static void pad_tick(lv_timer_t *t)
 {
     (void)t;
-    pad_flush(false);                                    /* controle físico: o estado a cada 8 ms */
+    pad_flush(false);                                    /* garantia: o controle vai por evento (pad_obs) */
     if(view == V_VIDEO) {                                /* algo visível por cima: o vídeo para */
         static int shown = -1;
         lv_obj_t *top = lv_layer_top(), *tag = perfui_tag_obj();   /* a etiqueta o motor mistura (fbmark.h) */
@@ -860,7 +934,7 @@ static void create(lv_obj_t *parent, int arg)
     char err[sizeof host_err] = "";
     if(!eng_start(err, sizeof err)) snprintf(host_err, sizeof host_err, "%s", err[0] ? err : "motor");
     io_t = lv_timer_create(io_tick, 30, NULL);
-    pad_t = lv_timer_create(pad_tick, 8, NULL);
+    pad_t = lv_timer_create(pad_tick, 100, NULL);        /* um diálogo por cima pausa o vídeo; o controle vai por evento */
     build();
 }
 

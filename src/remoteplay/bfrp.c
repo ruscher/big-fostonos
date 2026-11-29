@@ -461,8 +461,10 @@ static void serve(int c)
             audio_stats(&ap, &al, &au);
             double dt = last ? (double)(t - last) : 2.0;
             out("VSTATS %.1f %lu 0", f / dt, e);
-            fprintf(stderr, "relay: decodificados %.1f/s, enviados %.1f/s, desenhados %.1f/s, %.0f KB/s, som %lu\n",
-                    dec / dt, sent / dt, f / dt, bytes / dt / 1024, ap);
+            int g50, g95, gmax;
+            relay_gaps(&g50, &g95, &gmax);
+            fprintf(stderr, "relay: decodificados %.1f/s, enviados %.1f/s, desenhados %.1f/s, %.0f KB/s, som %lu,"
+                    " intervalo %d/%d/%d ms\n", dec / dt, sent / dt, f / dt, bytes / dt / 1024, ap, g50, g95, gmax);
             last = t;
         }
     }

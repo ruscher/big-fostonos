@@ -14,6 +14,7 @@
 #include "theme.h"
 #include "../widgets/dialog.h"
 #include "../screens/screens.h"
+#include "../games/game.h"
 #include "i18n.h"
 #include "launcher.h"
 #include "../assets/icons/bf_icons.h"
@@ -113,9 +114,12 @@ static void changed(void)
 
 /* ------------------------------------------------------------ abrir */
 
-static const struct { const char *name; bf_screen_t scr; } screens[] = {
-    { "sc-controller", SCR_SCC },
-    { "big-remote-play", SCR_BRP },
+static const struct { const char *name; bf_screen_t scr; int arg; } screens[] = {
+    { "sc-controller", SCR_SCC, 0 },
+    { "big-remote-play", SCR_BRP, 0 },
+    { "big-blocks", SCR_GAME, GAME_BIGBLOCKS },          /* jogos nativos (games/game.h) */
+    { "big-pulse", SCR_GAME, GAME_BIGPULSE },
+    { "neurodefender", SCR_GAME, GAME_NEURO },
 };
 
 static char term_cmd[300];
@@ -131,7 +135,7 @@ void apps_launch(const bf_app_entry_t *a)
     if(!a) return;
     if(a->screen[0]) {
         for(size_t i = 0; i < sizeof screens / sizeof screens[0]; i++)
-            if(!strcmp(a->screen, screens[i].name)) { nav_go(screens[i].scr, 0); return; }
+            if(!strcmp(a->screen, screens[i].name)) { nav_go(screens[i].scr, screens[i].arg); return; }
         osd_show(&bf_icon_info, 0xe0a40c, a->name, tr(S_PKG_SCREEN_MISSING));
         return;
     }

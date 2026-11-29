@@ -26,6 +26,14 @@ uint64_t perf_now_us(void);
 /* "tag 5.0s fps 9.8 | render n=.. avg=.. p50=.. p95=.. max=.. ms | ..." */
 int      perf_format(char *buf, int n, const char *tag);
 /* BIGFOSTON_PROF=arquivo: amostra o PC a cada 1 ms de CPU até perf_prof_stop */
+/* O relógio do LVGL (lv_tick_set_cb), lido uma vez por volta do laço: no ARM1176 o
+ * clock_gettime não tem vDSO e cada leitura é uma chamada ao kernel, e o LVGL lê o relógio a cada
+ * temporizador, animação e leitura de entrada (medido no Big Remote Play: 21 % da CPU do shell em
+ * clock_gettime). perf_tick_refresh lê o relógio (devolve o tempo em µs) e quem roda o
+ * lv_timer_handler a chama antes; quem precisa do tempo andando dentro de uma chamada usa
+ * perf_now_us. */
+uint64_t perf_tick_refresh(void);
+uint32_t perf_tick_ms(void);
 void     perf_prof_start(void);
 void     perf_prof_stop(void);
 #endif

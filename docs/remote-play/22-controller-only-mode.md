@@ -20,8 +20,16 @@ O FOSTON vira o controle de um jogo que aparece no monitor ou na TV ligados ao c
 
 - O motor e a tela estão prontos. O teste com o PC depende do pareamento (alguém aprovando o PIN
   no computador).
-- Quando o host está ocupado com outra sessão, o app oferece "Encerrar a sessão atual", com
-  confirmação, porque isso derruba o outro aparelho.
+- **Um app aberto no computador.** O Sunshine mantém o app aberto quando o FOSTON sai da
+  transmissão, e o protocolo não diz qual aparelho o abriu. A tela mostra:
+  - no status, qual app está aberto ("03 - Monitor aberto no computador");
+  - nesse app, o botão **Continuar**, que retoma a sessão (`resume`);
+  - nos outros apps, **Abrir** pede para **Trocar de app**: fecha o aberto (QUITAPP), espera o
+    HOST dizer que está livre e só então abre o escolhido. Sem isso, o Sunshine retomaria o app
+    antigo.
+  - "Encerrar a sessão atual" continua disponível, com confirmação. Antes, a tela dizia "em uso
+    por outra sessão" e que o computador estava transmitindo para outro aparelho, mesmo quando era
+    a sessão do próprio FOSTON.
 
 ## A medir (quando pareado)
 

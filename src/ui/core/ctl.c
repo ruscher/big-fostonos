@@ -9,6 +9,7 @@
 #include "powerplan.h"
 #include "perf.h"
 #include "../screens/screens.h"
+#include "../games/game.h"
 #include "lvgl.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -90,6 +91,15 @@ static void command(char *l)
         if(f) { fprintf(f, "%s\n", b); fclose(f); }
         perf_reset();
     }
+    else if(!strncmp(l, "app game ", 9)) nav_go(SCR_GAME, atoi(l + 9));   /* jogo N (games/game.h) */
+    else if(!strncmp(l, "game ", 5)) {               /* testes dos jogos (games/game.c) */
+        if(nav_current().scr == SCR_GAME) game_demo(l + 5);
+    }
+    else if(!strcmp(l, "prof start")) {               /* amostra o PC a cada 1 ms de CPU (perf.c) */
+        setenv("BIGFOSTON_PROF", CTL_DIR "/prof.txt", 1);
+        perf_prof_start();
+    }
+    else if(!strcmp(l, "prof stop")) perf_prof_stop(); /* grava /run/bigfoston/prof.txt: tid e PC */
     else if(!strcmp(l, "app map")) nav_go(SCR_MAP, 0);
     else if(!strncmp(l, "hang ", 5)) {             /* teste do vigia (watchdog.c): para o laço N s */
         struct timespec ts = { atoi(l + 5), 0 };

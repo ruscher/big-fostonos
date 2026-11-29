@@ -3,6 +3,7 @@
  * Enquanto espera: instruções e status. Conectado: o quadro do PC cobre a
  * tela inteira (camada superior) e os toques voltam ao PC; um toque mostra,
  * por alguns segundos, uma barra no topo só com o "X", que sai para a Início. */
+#include "../core/perf.h"
 #include "screens.h"
 #include "../core/theme.h"
 #include "../core/bigscreen.h"
@@ -121,7 +122,7 @@ static void tick(lv_timer_t *t)
     (void)t;
     const bf_palette_t *p = pal();
     if(bs_poll()) {
-        uint32_t t0 = lv_tick_get();
+        uint64_t t0 = perf_now_us();               /* o tempo real do desenho (perf.h) */
         if(!panel) {
             panel_show();
             bar_show();                /* primeiro quadro: a barra aparece e mostra onde sair */
@@ -129,7 +130,7 @@ static void tick(lv_timer_t *t)
         lv_area_t a = bs_last_dirty();
         if(a.x2 >= a.x1 && a.y2 >= a.y1) lv_obj_invalidate_area(panel, &a);
         lv_refr_now(NULL);
-        bs_presented(lv_tick_elaps(t0));
+        bs_presented((uint32_t)((perf_now_us() - t0) / 1000u));
     }
     if(bar && lv_tick_elaps(bar_t) >= BAR_SHOW_MS) bar_hide();
     const bs_status_t *s = bs_status();

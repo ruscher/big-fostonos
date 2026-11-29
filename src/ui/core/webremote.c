@@ -13,6 +13,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "perf.h"
 #include "fbmark.h"
 #include "webremote.h"
 #include "settings.h"
@@ -219,11 +220,14 @@ static bool scr_map(void)
         close(fd);
         return false;
     }
-    void *m = mmap(NULL, fi.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    /* o framebuffer do FS-707DC começa 0x30 bytes dentro da página e o mmap mapeia do começo
+     * dela (o mesmo ajuste do lv_linux_fbdev.c e de games/game.c): sem isso, 24 pixels à esquerda */
+    size_t page_off = fi.smem_start & (unsigned long)(sysconf(_SC_PAGESIZE) - 1);
+    void *m = mmap(NULL, fi.smem_len + page_off, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
     if(m == MAP_FAILED) return false;
-    scr_mem = (uint8_t *)m + (size_t)vi.yoffset * fi.line_length + (size_t)vi.xoffset * 2;
-    scr_len = fi.smem_len;
+    scr_mem = (uint8_t *)m + page_off + (size_t)vi.yoffset * fi.line_length + (size_t)vi.xoffset * 2;
+    scr_len = fi.smem_len + page_off;
     scr_line = (int)fi.line_length;
     scr_xres = (int)vi.xres;
     scr_yres = (int)vi.yres;
@@ -358,8 +362,8 @@ static void poll_cb(lv_timer_t *t)
         }
     }
     if(cfd < 0) return;
-    uint32_t t0 = lv_tick_get();
-    while(cfd >= 0 && lv_tick_elaps(t0) < 40) {            /* não segura a interface */
+    uint64_t t0 = perf_now_us();                           /* o tempo andando nesta chamada (perf.h) */
+    while(cfd >= 0 && perf_now_us() - t0 < 40000) {        /* não segura a interface */
         if(rcap - rlen < 65536) {
             size_t nc = rcap ? rcap * 2 : 262144;
             if(nc > MSG_MAX + 65536 + 5) nc = MSG_MAX + 65536 + 5;

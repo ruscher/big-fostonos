@@ -492,6 +492,7 @@ static unsigned app_needs(bf_screen_t s)
     case SCR_PHONE: return PM_SVC_PHONE | PM_SVC_BT;
     case SCR_BLUETOOTH: return PM_SVC_BT;
     case SCR_BRP: return PM_SVC_BT;                  /* o controle Bluetooth do jogo */
+    case SCR_GAME: return PM_SVC_BT;                 /* jogos nativos: o controle Bluetooth */
     default: return 0;
     }
 }
