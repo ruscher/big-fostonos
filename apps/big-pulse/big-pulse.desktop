@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BigPulse
+Comment=Tap when the pointer crosses the glowing tube
+Comment[pt]=Toque quando o ponteiro passar pelo tubo de luz
+Comment[es]=Toca cuando el puntero cruce el tubo de luz
+Categories=Game;
+Keywords=pulse;reflex;ritmo;rhythm;jogo;game;BigLinux;
+Icon=icon.svg
+Exec=big-pulse
+X-BigFoston-Screen=big-pulse
+X-BigFoston-Color=#00b8d4

@@ -1,4 +1,5 @@
 /* imgview.c — ver imgview.h. */
+#include "../core/perf.h"
 #include "imgview.h"
 #include "../core/theme.h"
 #include "../core/imgload.h"
@@ -155,7 +156,7 @@ static void render(bool keep_center)
         if(h < 1) h = 1;
     }
     char err[96] = "";
-    uint32_t t0 = lv_tick_get();
+    uint64_t t0 = perf_now_us();                /* o tempo real da decodificação (perf.h) */
     /* decodifica na orientação do arquivo e gira depois */
     bool ok = img_load_fit(cur_path, rot & 1 ? h : w, rot & 1 ? w : h, lv_color_hex(BG_HEX), &dsc, err, sizeof err);
     if(ok && rot && !rotate_pixels(&dsc, rot)) {
@@ -164,7 +165,7 @@ static void render(bool keep_center)
         ok = false;
     }
     fprintf(stderr, "imagem: %s %dx%d giro %d em %u ms%s%s\n", cur_path, (int)dsc.header.w, (int)dsc.header.h,
-            rot * 90, lv_tick_elaps(t0), ok ? "" : ": ", ok ? "" : err);
+            rot * 90, (unsigned)((perf_now_us() - t0) / 1000u), ok ? "" : ": ", ok ? "" : err);
     if(!ok && level > 0) {                     /* zoom grande demais: fica no nível anterior */
         level_cap = --level;
         render(false);

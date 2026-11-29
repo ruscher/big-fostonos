@@ -39,6 +39,17 @@ uint64_t perf_now_us(void)
     return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
+static uint32_t tick_now;
+
+uint64_t perf_tick_refresh(void)
+{
+    uint64_t us = perf_now_us();
+    tick_now = (uint32_t)(us / 1000u);
+    return us;
+}
+
+uint32_t perf_tick_ms(void) { return tick_now; }
+
 void perf_add(perf_metric_t m, uint32_t us)
 {
     if(m >= PERF__N) return;
@@ -143,6 +154,7 @@ void perf_prof_start(void)
 {
     prof_path = getenv("BIGFOSTON_PROF");
     if(!prof_path || !*prof_path) { prof_path = NULL; return; }
+    prof_n = 0;                                          /* uma medição nova não soma à anterior */
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = prof_sig;

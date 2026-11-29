@@ -561,6 +561,13 @@ bool gamepad_buttons_take(int slot, bool out[PC__NBTN])
     return true;
 }
 
+bool gamepad_buttons_pending(int slot)
+{
+    if(slot < 0 || slot >= GAMEPAD_MAX || !pads[slot].used) return false;
+    for(int t = 0; t < PC__NBTN; t++) if(pads[slot].tapq[t]) return true;
+    return false;
+}
+
 bool gamepad_info(int slot, gp_info_t *out)
 {
     if(slot < 0 || slot >= GAMEPAD_MAX || !pads[slot].used) return false;

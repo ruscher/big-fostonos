@@ -51,12 +51,13 @@ static void wait_events(uint32_t ms)
 #ifdef BIGFOSTON_TARGET
     struct pollfd pf[3 + HWKBD_MAX];
     int n = 0, ti = -1, ki = -1;
-    if(touch_indev && touch_pending()) { lv_indev_read(touch_indev); return; }
+    if(touch_indev && touch_pending()) { perf_tick_refresh(); lv_indev_read(touch_indev); return; }
     if(touch_indev && touch_fd() >= 0) { ti = n; pf[n++] = (struct pollfd){ touch_fd(), POLLIN, 0 }; }
     if(powerkey_fd() >= 0) { ki = n; pf[n++] = (struct pollfd){ powerkey_fd(), POLLIN, 0 }; }
     int hk = n;                                       /* teclados físicos (core/hwkbd.c) */
     n += hwkbd_poll_fds(pf + n, (int)(sizeof pf / sizeof pf[0]) - n);
     if(poll(pf, (nfds_t)n, (int)ms) > 0) {
+        perf_tick_refresh();                          /* acordou: o toque e as teclas com o tempo de agora */
         if(ti >= 0 && (pf[ti].revents & POLLIN)) lv_indev_read(touch_indev);
         if(ki >= 0 && (pf[ki].revents & (POLLIN | POLLERR | POLLHUP))) powerkey_read();
         hwkbd_poll_done(pf + hk, n - hk);
@@ -66,12 +67,6 @@ static void wait_events(uint32_t ms)
 #endif
 }
 
-static uint32_t tick_ms(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)(ts.tv_sec * 1000u + (uint32_t)(ts.tv_nsec / 1000000));
-}
 
 static void usage(const char *argv0)
 {
@@ -160,7 +155,8 @@ int main(int argc, char **argv)
     status_select(prov);
 
     lv_init();
-    lv_tick_set_cb(tick_ms);
+    perf_tick_refresh();
+    lv_tick_set_cb(perf_tick_ms);                     /* o relógio da volta do laço (perf.c) */
 
     if(shot_dir) return screenshot_run(shot_dir);
 
@@ -217,7 +213,7 @@ int main(int argc, char **argv)
 #endif
     for(;;) {
         watchdog_beat();
-        uint64_t t0 = perf_now_us();
+        uint64_t t0 = perf_tick_refresh();            /* o relógio desta volta (perf_tick_ms) */
         uint32_t idle = lv_timer_handler();
         perf_add(PERF_LOOP, (uint32_t)(perf_now_us() - t0));
         if(idle == LV_NO_TIMER_READY || idle > 1000) idle = 1000;

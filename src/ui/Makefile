@@ -28,7 +28,7 @@ ifeq ($(filter clean,$(MAKECMDGOALS)),)
   endif
 endif
 LVGL_SRCS := $(shell find $(LVGL_DIR)/src -name '*.c')
-APP_SRCS  := main.c $(wildcard core/*.c) $(wildcard screens/*.c) $(wildcard widgets/*.c)
+APP_SRCS  := main.c $(wildcard core/*.c) $(wildcard screens/*.c) $(wildcard widgets/*.c) $(wildcard games/*.c)
 # Big GPS engine (biggps/README.md): hot loops, built with -O2 even on the target
 BIGGPS_SRCS := biggps/bgmap.c biggps/raster.c biggps/bgrender.c biggps/bgroute.c biggps/bgnav.c biggps/bgrouter.c biggps/bgicons.c biggps/bgsearch.c biggps/bgmotion.c biggps/bgalert.c biggps/bgvoice.c biggps/bgvehicle.c biggps/bgpersp.c biggps/bglanes.c biggps/bgspeed.c
 ASSET_SRCS:= $(wildcard assets/fonts/*.c) $(wildcard assets/icons/*.c) $(wildcard assets/logo/*.c)

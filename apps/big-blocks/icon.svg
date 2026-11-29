@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<!-- Big Blocks (BigFoston, GPL-3.0-or-later): a cruz BigLinux sobre duas peças encaixadas -->
+<g fill="#fff">
+<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="3" y="8" width="6" height="6" rx="1"/>
+<rect x="9" y="8" width="6" height="6" rx="1"/><rect x="15" y="8" width="6" height="6" rx="1"/>
+<rect x="9" y="14" width="6" height="6" rx="1" opacity=".55"/><rect x="3" y="16" width="5" height="5" rx="1" opacity=".55"/>
+<rect x="16" y="16" width="5" height="5" rx="1" opacity=".55"/>
+</g>
+</svg>

@@ -63,6 +63,7 @@ bool gamepad_info(int slot, gp_info_t *out);
  * (tapqueue.h): um toque entre duas leituras vem apertado numa e solto na outra. Um leitor só
  * por controle: cada leitura consome o que entrega. */
 bool gamepad_buttons_take(int slot, bool out[PC__NBTN]);
+bool gamepad_buttons_pending(int slot);       /* ainda há trocas a entregar */
 const pm_bits_t *gamepad_bits(int slot);
 /* captura (testador e registro): o controle não mexe na interface; obs recebe cada evento cru
  * (NULL = nenhum) e o estado mapeado continua em gamepad_info */

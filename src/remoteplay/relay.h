@@ -11,6 +11,7 @@ void relay_ack(void);                                    /* o FOSTON desenhou o 
 void relay_key(void);                                    /* o próximo quadro vai inteiro */
 void relay_set_target(int w);                            /* largura do quadro enviado */
 void relay_stats(unsigned long *decoded, unsigned long *sent, unsigned long long *bytes);
+void relay_gaps(int *p50, int *p95, int *max);           /* intervalos entre quadros desenhados (ms) */
 
 /* FOSTON: espera o relay e faz a ponte stdin/stdout <-> relay; se ele cair, espera de novo.
  * 0 = a tela saiu, -1 = nenhum relay no começo (o motor segue no modo direto) */

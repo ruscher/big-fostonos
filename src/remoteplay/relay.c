@@ -189,9 +189,28 @@ static atomic_ullong bytes_sent;
 static atomic_int want_key;
 void relay_key(void) { atomic_store(&want_key, 1); }
 
+/* intervalo entre dois quadros desenhados no FOSTON (as confirmações): o ritmo que se vê */
+#define GAPS 256
+static uint16_t gaps[GAPS];
+static int n_gaps;
+static int64_t last_ack_us;
+
+static int64_t now_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
 void relay_ack(void)
 {
     pthread_mutex_lock(&q_mx);
+    int64_t now = now_us();
+    int64_t g = last_ack_us ? (now - last_ack_us) / 1000 : 0;
+    if(last_ack_us && g < 2000 && n_gaps < GAPS) {      /* mais de 2 s: outra sessão, não um tranco */
+        gaps[n_gaps++] = (uint16_t)g;
+    }
+    last_ack_us = now;
     if(in_flight > 0) in_flight--;
     atomic_fetch_add(&n_acked, 1);
     pthread_cond_signal(&q_cv);
@@ -345,6 +364,48 @@ int video_setup(int w, int h)
     return 0;
 }
 
+/* Nitidez: o FOSTON amplia o quadro 2x pela média dos vizinhos (video.c, blit2x_smooth), que
+ * amacia as bordas; um realce do brilho aqui compensa. Medido em 28/11/2026 no menu do Streets of
+ * Rage 4 (média do Laplaciano na tela do FOSTON): sem realce 11,9; 60 % 13,5; 120 % 15,2 (+28 %),
+ * com o mesmo ritmo (26-28 qps) e +27 % de dados pelo USB; reduzir com Lanczos em vez da média
+ * deu 13,1 e menos quadros. BFRP_SHARP muda o realce em % (0 desliga). */
+#define SHARP_DEFAULT 120
+
+static int sharp_pct(void)
+{
+    static int a = -1;
+    if(a < 0) {
+        const char *s = getenv("BFRP_SHARP");
+        a = s && *s ? atoi(s) : SHARP_DEFAULT;
+        if(a < 0) a = 0;
+        if(a > 200) a = 200;
+    }
+    return a;
+}
+
+/* máscara de nitidez no brilho: y + a * (y - média em cruz), lida de uma cópia do plano */
+static void sharpen_luma(uint8_t *y, int w, int h, int pct)
+{
+    static uint8_t *src;
+    static size_t cap;
+    size_t n = (size_t)w * h;
+    if(pct <= 0 || w < 3 || h < 3) return;
+    if(n > cap) { free(src); src = malloc(n); cap = src ? n : 0; }
+    if(!src) return;
+    memcpy(src, y, n);
+    for(int r = 0; r < h; r++) {
+        const uint8_t *cur = src + (size_t)r * w;
+        const uint8_t *up = r ? cur - w : cur, *dn = r + 1 < h ? cur + w : cur;
+        uint8_t *o = y + (size_t)r * w;
+        for(int x = 0; x < w; x++) {
+            int c = cur[x], l = cur[x ? x - 1 : 0], rt = cur[x + 1 < w ? x + 1 : x];
+            int blur = (4 * c + l + rt + up[x] + dn[x]) / 8;
+            int v = c + (c - blur) * pct / 100;
+            o[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+        }
+    }
+}
+
 /* recorta (área de visão) e reduz para o tamanho do FOSTON; deixa como o quadro mais novo */
 static void handoff(const AVFrame *f)
 {
@@ -385,6 +446,7 @@ static void handoff(const AVFrame *f)
         uint8_t *dst[3] = { q_yuv, q_yuv + dw * dh, q_yuv + dw * dh + (dw / 2) * ((dh + 1) / 2) };
         int dl[3] = { dw, dw / 2, dw / 2 };
         sws_scale(sws, src, f->linesize, 0, sh, dst, dl);
+        sharpen_luma(q_yuv, dw, dh, sharp_pct());
         q_w = dw; q_h = dh;
         q_ready = true;                                  /* substitui o anterior, se ainda não foi */
         pthread_cond_signal(&q_cv);
@@ -421,6 +483,24 @@ void video_stats(unsigned long *frames, unsigned long *errors, unsigned long lon
     *frames = atomic_exchange(&n_acked, 0);
     *errors = atomic_exchange(&n_err, 0);
     *us = 0;
+}
+
+static int cmp_u16(const void *a, const void *b) { return (int)*(const uint16_t *)a - (int)*(const uint16_t *)b; }
+
+void relay_gaps(int *p50, int *p95, int *max)
+{
+    uint16_t g[GAPS];
+    pthread_mutex_lock(&q_mx);
+    int n = n_gaps;
+    memcpy(g, gaps, sizeof g[0] * (size_t)n);
+    n_gaps = 0;
+    pthread_mutex_unlock(&q_mx);
+    *p50 = *p95 = *max = 0;
+    if(!n) return;
+    qsort(g, (size_t)n, sizeof g[0], cmp_u16);
+    *p50 = g[n / 2];
+    *p95 = g[(n * 95) / 100 < n ? (n * 95) / 100 : n - 1];
+    *max = g[n - 1];
 }
 
 void relay_stats(unsigned long *decoded, unsigned long *sent, unsigned long long *bytes)

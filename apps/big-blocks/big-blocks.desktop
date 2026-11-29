@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Big Blocks
+Comment=Falling blocks with the Linux distributions and the BigLinux Power
+Comment[pt]=Blocos que caem com as distribuições Linux e o Poder BigLinux
+Comment[es]=Bloques que caen con las distribuciones Linux y el Poder BigLinux
+Categories=Game;
+Keywords=blocks;tetris;puzzle;jogo;game;BigLinux;
+Icon=icon.svg
+Exec=big-blocks
+X-BigFoston-Screen=big-blocks
+X-BigFoston-Color=#e95420

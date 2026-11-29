@@ -13,6 +13,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../core/perf.h"
 #include "screens.h"
 #include "../core/theme.h"
 #include "../core/settings.h"
@@ -271,8 +272,8 @@ static void show_page(void);
 static void pag_tick(lv_timer_t *t)
 {
     (void)t;
-    uint32_t t0 = lv_tick_get();
-    while(pag_pos < bk.len && lv_tick_elaps(t0) < 25) {
+    uint64_t t0 = perf_now_us();                           /* o tempo andando nesta chamada (perf.h) */
+    while(pag_pos < bk.len && perf_now_us() - t0 < 25000) {
         if(n_pages == cap_pages) {
             int c = cap_pages ? cap_pages * 2 : 256;
             size_t *np = realloc(pages, sizeof *np * (size_t)c);

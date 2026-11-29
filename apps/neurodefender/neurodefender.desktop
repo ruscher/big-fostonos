@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=NeuroDefender
+Comment=Defend your mind: a vertical shooter against the nanobots
+Comment[pt]=Defenda sua mente: tiro vertical contra os nanobots
+Comment[es]=Defiende tu mente: disparos verticales contra los nanobots
+Categories=Game;
+Keywords=shooter;nave;arcade;nanobots;jogo;game;BigLinux;
+Icon=icon.svg
+Exec=neurodefender
+X-BigFoston-Screen=neurodefender
+X-BigFoston-Color=#7a4cd9
