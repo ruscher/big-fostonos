@@ -79,7 +79,7 @@ int main(int argc, char **argv)
         return 1;
     }
     memset(&s, 0, sizeof s);
-    s.version = L"bfagent 0.8.0";
+    s.version = L"bfagent 0.8.1";
     s.port = L"COM9";
     s.linux_ok = 1;
 
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
     shot(mem, (unsigned short *)bits, dir, "06-sem-linux", &s);
     /* aberto pelo cartão, sem o Dual Boot: instalar no toque */
     nlines = 0;
-    add(UI_L_INFO, L"bfagent 0.8.0 iniciado (\\SDMMC\\BigFoston).");
+    add(UI_L_INFO, L"bfagent 0.8.1 iniciado (\\SDMMC\\BigFoston).");
     add(UI_L_INFO, L"Dual Boot não instalado: toque em Instalar o Dual Boot para gravar o BigFoston OS.");
     add(UI_L_OK, L"Pronto na porta COM6. No PC: tools/bigfoston/bfagent.py info");
     s.autoboot = 0;
