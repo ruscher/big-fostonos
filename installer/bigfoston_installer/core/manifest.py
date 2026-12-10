@@ -182,4 +182,3 @@ def parse_devices(text: str) -> list[Device]:
 def load_devices() -> list[Device]:
     """Os aparelhos conhecidos (data/devices.json, dentro do pacote do instalador)."""
     return parse_devices(resources.files("bigfoston_installer").joinpath("data/devices.json").read_text("utf-8"))
-

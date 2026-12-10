@@ -106,11 +106,16 @@ def test_system_disk_through_lvm_luks(tmp_path, monkeypatch):
         "23 22 8:65 / /boot rw,relatime shared:2 - ext4 /dev/root rw\n"
         "24 22 0:31 / /var rw,relatime shared:3 - btrfs /dev/dm-1 rw\n"
         "40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
-    (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n")
+    swapfile = tmp_path / "swapfile"                     # num disco só de swap
+    swapfile.touch()
+    dev = swapfile.stat().st_dev
+    block("sdz", "pci2/sdz")
+    (sys_root / f"dev/block/{os.major(dev)}:{os.minor(dev)}").symlink_to(sys_root / "devices/pci2/sdz")
+    (proc / "swaps").write_text(f"Filename\tType\tSize\tUsed\tPriority\n{swapfile}\tfile\t1024\t0\t-2\n")
     monkeypatch.setattr(u, "SYS", str(sys_root))
     monkeypatch.setattr(u, "PROC", str(proc))
 
-    assert u._system_disks() == {"nvme0n1", "sdy"}
+    assert u._system_disks() == {"nvme0n1", "sdy", "sdz"}
     assert u._disks_under("sdx1") == {"sdx"}
     assert u._usb_id("sdx") == "045e:ffff"
     assert u._usb_id("nvme0n1") == ""

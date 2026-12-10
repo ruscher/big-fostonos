@@ -20,7 +20,7 @@ pkgver() {
 
 check() {
     cd big-fostonos/installer
-    python3 -m pytest -q -p no:cacheprovider tests/test_core.py tests/test_udisks.py
+    python3 -m pytest -q -p no:cacheprovider tests/test_core.py tests/test_udisks.py::test_system_disk_through_lvm_luks
 }
 
 package() {

@@ -265,4 +265,5 @@ def remove_from_card(mount: str) -> list[str]:
     return removed
 
 
-__all__ = ["Cancelled", "Installer", "ManifestError", "Step", "StorageError", "card_state", "remove_from_card", "verify_card"]
+__all__ = ["Cancelled", "Installer", "ManifestError", "Step", "StorageError", "card_state", "remove_from_card",
+           "verify_card"]

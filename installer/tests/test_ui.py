@@ -196,7 +196,8 @@ def test_install_flow(win, release_dir, tmp_path):
     assert not page.next_button.get_sensitive()
     radios = find_all(page, lambda x: isinstance(x, Gtk.CheckButton))
     assert len(radios) == 1                                  # só o cartão é escolhível
-    bad = find_all(page, lambda x: isinstance(x, Adw.ActionRow) and "sistema deste computador" in (x.get_subtitle() or ""))
+    bad = find_all(page, lambda x: isinstance(x, Adw.ActionRow)
+                   and "sistema deste computador" in (x.get_subtitle() or ""))
     assert len(bad) == 1
     radios[0].set_active(True)
     pump(0.1)

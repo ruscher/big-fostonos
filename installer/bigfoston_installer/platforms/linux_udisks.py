@@ -61,7 +61,16 @@ def _system_disks() -> set[str]:
             if fields[4] in SYSTEM_MOUNTS:
                 sources.append((fields[2], tail.split()[1]))
     with open(f"{PROC}/swaps", encoding="utf-8") as f:
-        sources += [("", line.split()[0]) for line in f.readlines()[1:]]
+        for line in f.readlines()[1:]:
+            src = line.split()[0]
+            if src.startswith("/dev/"):
+                sources.append(("", src))
+                continue
+            try:
+                st = os.stat(src)
+            except FileNotFoundError:        # arquivo de swap apagado: fica listado até o swapoff
+                continue
+            sources.append((f"{os.major(st.st_dev)}:{os.minor(st.st_dev)}", src))
     disks = set()
     for dev_number, src in sources:
         # o número do dispositivo vale também para "/dev/root" (kernel sem initramfs); o btrfs
