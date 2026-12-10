@@ -868,12 +868,16 @@ static void cmd_phys(const bfp_msg *req)
     free(out);
 }
 
-/* CP15 and CPSR, read in kernel mode (SetKMode). ARM926EJ-S expected. */
+/* CP15 and CPSR, read in kernel mode (SetKMode). The registers past the ARMv5 set are read only on
+ * the ARM1176 (part 0xB76): on an ARM920T or ARM926EJ-S they are undefined instructions. */
+#define ARM1176_PART 0xB76u
+
 static void cmd_cpu(const bfp_msg *req)
 {
-    DWORD id = 0, cache = 0, tcm = 0, ctrl = 0, ttb = 0, dacr = 0, pid = 0, cpsr = 0;
-    DWORD aux = 0, cpacr = 0, fpsid = 0, dtcm = 0, itcm = 0;
+    DWORD id = 0, cache = 0, ctrl = 0, ttb = 0, dacr = 0, pid = 0, cpsr = 0;
+    DWORD tcm = 0, aux = 0, cpacr = 0, fpsid = 0, dtcm = 0, itcm = 0;
     DWORD dlock = 0, ilock = 0, cbor = 0, tlblock = 0, secure = 0;
+    int arm1176;
     BOOL previous;
     buf_t b;
     if (!p_SetKMode) {
@@ -887,46 +891,52 @@ static void cmd_cpu(const bfp_msg *req)
     __asm__ __volatile__(
         "mrc p15, 0, %0, c0, c0, 0\n\t"
         "mrc p15, 0, %1, c0, c0, 1\n\t"
-        "mrc p15, 0, %2, c0, c0, 2\n\t"
-        "mrc p15, 0, %3, c1, c0, 0\n\t"
-        : "=r"(id), "=r"(cache), "=r"(tcm), "=r"(ctrl));
+        "mrc p15, 0, %2, c1, c0, 0\n\t"
+        : "=r"(id), "=r"(cache), "=r"(ctrl));
     __asm__ __volatile__(
         "mrc p15, 0, %0, c2, c0, 0\n\t"
         "mrc p15, 0, %1, c3, c0, 0\n\t"
         "mrc p15, 0, %2, c13, c0, 0\n\t"
         "mrs %3, cpsr\n\t"
         : "=r"(ttb), "=r"(dacr), "=r"(pid), "=r"(cpsr));
-    __asm__ __volatile__(
-        "mrc p15, 0, %0, c1, c0, 1\n\t"     /* auxiliary control */
-        "mrc p15, 0, %1, c1, c0, 2\n\t"     /* coprocessor access (cp10/cp11 = VFP) */
-        : "=r"(aux), "=r"(cpacr));
-    __asm__ __volatile__(
-        "mrc p15, 0, %0, c9, c1, 0\n\t"     /* data TCM region (base, size, enable) */
-        "mrc p15, 0, %1, c9, c1, 1\n\t"     /* instruction TCM region */
-        : "=r"(dtcm), "=r"(itcm));
-    /* ARM1176 state a Linux kernel never sets up and Windows CE might:
-     * cache lockdown, cache behaviour override, TLB lockdown, secure config */
-    __asm__ __volatile__(
-        "mrc p15, 0, %0, c9, c0, 0\n\t"     /* data cache lockdown */
-        "mrc p15, 0, %1, c9, c0, 1\n\t"     /* instruction cache lockdown */
-        "mrc p15, 0, %2, c9, c8, 0\n\t"     /* cache behaviour override */
-        "mrc p15, 0, %3, c10, c0, 0\n\t"    /* TLB lockdown */
-        "mrc p15, 0, %4, c1, c1, 0\n\t"     /* secure configuration */
-        : "=r"(dlock), "=r"(ilock), "=r"(cbor), "=r"(tlblock), "=r"(secure));
-    /* FPSID only when the OS granted cp10 access: otherwise the read is undefined */
-    if ((cpacr & (3u << 20)) == (3u << 20))
-        __asm__ __volatile__("mrc p10, 7, %0, c0, c0, 0\n\t" : "=r"(fpsid));
+    arm1176 = ((id >> 4) & 0xFFFu) == ARM1176_PART;
+    if (arm1176) {
+        __asm__ __volatile__(
+            "mrc p15, 0, %0, c0, c0, 2\n\t"     /* TCM status */
+            "mrc p15, 0, %1, c1, c0, 1\n\t"     /* auxiliary control */
+            "mrc p15, 0, %2, c1, c0, 2\n\t"     /* coprocessor access (cp10/cp11 = VFP) */
+            : "=r"(tcm), "=r"(aux), "=r"(cpacr));
+        __asm__ __volatile__(
+            "mrc p15, 0, %0, c9, c1, 0\n\t"     /* data TCM region (base, size, enable) */
+            "mrc p15, 0, %1, c9, c1, 1\n\t"     /* instruction TCM region */
+            : "=r"(dtcm), "=r"(itcm));
+        /* state a Linux kernel never sets up and Windows CE might:
+         * cache lockdown, cache behaviour override, TLB lockdown, secure config */
+        __asm__ __volatile__(
+            "mrc p15, 0, %0, c9, c0, 0\n\t"     /* data cache lockdown */
+            "mrc p15, 0, %1, c9, c0, 1\n\t"     /* instruction cache lockdown */
+            "mrc p15, 0, %2, c9, c8, 0\n\t"     /* cache behaviour override */
+            "mrc p15, 0, %3, c10, c0, 0\n\t"    /* TLB lockdown */
+            "mrc p15, 0, %4, c1, c1, 0\n\t"     /* secure configuration */
+            : "=r"(dlock), "=r"(ilock), "=r"(cbor), "=r"(tlblock), "=r"(secure));
+        /* FPSID only when the OS granted cp10 access: otherwise the read is undefined */
+        if ((cpacr & (3u << 20)) == (3u << 20))
+            __asm__ __volatile__("mrc p10, 7, %0, c0, c0, 0\n\t" : "=r"(fpsid));
+    }
     p_SetKMode(previous);
     if (!buf_init(&b, 1024)) {
         respond_error(req, BFP_E_SYSTEM, 0, "out of memory");
         return;
     }
-    BUFF(&b, L"main_id=0x%08lx\ncache_type=0x%08lx\ntcm_status=0x%08lx\ncontrol=0x%08lx\n", id, cache, tcm, ctrl);
+    BUFF(&b, L"main_id=0x%08lx\ncache_type=0x%08lx\ncontrol=0x%08lx\n", id, cache, ctrl);
     BUFF(&b, L"ttb=0x%08lx\ndacr=0x%08lx\nfcse_pid=0x%08lx\ncpsr=0x%08lx\n", ttb, dacr, pid, cpsr);
-    BUFF(&b, L"aux_control=0x%08lx\ncpacr=0x%08lx\nfpsid=0x%08lx\n", aux, cpacr, fpsid);
-    BUFF(&b, L"dtcm_region=0x%08lx\nitcm_region=0x%08lx\n", dtcm, itcm);
-    BUFF(&b, L"dcache_lockdown=0x%08lx\nicache_lockdown=0x%08lx\ncache_behaviour_override=0x%08lx\n", dlock, ilock, cbor);
-    BUFF(&b, L"tlb_lockdown=0x%08lx\nsecure_config=0x%08lx\n", tlblock, secure);
+    if (arm1176) {
+        BUFF(&b, L"tcm_status=0x%08lx\naux_control=0x%08lx\ncpacr=0x%08lx\nfpsid=0x%08lx\n", tcm, aux, cpacr, fpsid);
+        BUFF(&b, L"dtcm_region=0x%08lx\nitcm_region=0x%08lx\n", dtcm, itcm);
+        BUFF(&b, L"dcache_lockdown=0x%08lx\nicache_lockdown=0x%08lx\ncache_behaviour_override=0x%08lx\n", dlock, ilock,
+             cbor);
+        BUFF(&b, L"tlb_lockdown=0x%08lx\nsecure_config=0x%08lx\n", tlblock, secure);
+    }
     respond_buf(req, &b);
     free(b.data);
 }
@@ -1175,13 +1185,13 @@ static void cmd_boot(const bfp_msg *req)
         return;
     }
     log_line("boot %ls dtb=%ls initrd=%ls dry=%d", args.kernel, args.dtb, args.initrd, args.dry_run);
+    if (!bf_board_check(err, sizeof(err))) {
+        respond_error(req, BFP_E_DENIED, 0, err);
+        return;
+    }
     if (args.dry_run) {
         int ok = bf_boot(&args, err, sizeof(err));
         respond_error(req, ok ? BFP_OK : BFP_E_SYSTEM, ok ? 0 : GetLastError(), err);
-        return;
-    }
-    if (!bf_board_check(err, sizeof(err))) {
-        respond_error(req, BFP_E_DENIED, 0, err);
         return;
     }
     respond(req, BFP_OK, (const uint8_t *)"booting", 7);
@@ -1934,8 +1944,6 @@ static void do_autoboot(void)
     args.kernel_max = 8u << 20;
     args.dtb_max = 64u << 10;
     args.initrd_max = 12u << 20;
-    if (!bf_board_check(err, sizeof(err)))
-        goto failed;
     /* o DTB vai para a memória e recebe a hora do relógio do CE (não há driver de RTC no Linux) */
     f = CreateFileW(LINUX_DIR L"\\fs707dc.dtb", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f != INVALID_HANDLE_VALUE) {
@@ -1968,10 +1976,7 @@ static void do_autoboot(void)
         fclose(g_log);
         g_log = NULL;
     }
-    if (bf_boot(&args, err, sizeof(err)))
-        return;
-failed:
-    {
+    if (!bf_boot(&args, err, sizeof(err))) {
         WCHAR w[240];
         MultiByteToWideChar(CP_UTF8, 0, err, -1, w, 239);
         w[239] = 0;
@@ -2393,7 +2398,10 @@ static DWORD WINAPI restore_thread(LPVOID unused)
     InterlockedExchange(&g_busy, 0);
     InterlockedExchange(&g_linux_ok, 0);
     InterlockedExchange(&g_can_restore, 0);
-    InterlockedExchange(&g_setup, file_exists(UPDATE_DIR L"\\SHA256SUMS") ? UI_SETUP_READY : UI_SETUP_NOFILES);
+    if (!g_board_ok)
+        InterlockedExchange(&g_setup, UI_SETUP_UNSUPPORTED);
+    else
+        InterlockedExchange(&g_setup, file_exists(UPDATE_DIR L"\\SHA256SUMS") ? UI_SETUP_READY : UI_SETUP_NOFILES);
     set_status(L"FOSTON original restaurado");
     g_close_after_ok = 1;
     show_result(L"FOSTON original restaurado",
@@ -2429,7 +2437,9 @@ static void detect_setup(void)
     }
     reg_get_sz(HKEY_LOCAL_MACHINE, L"init", L"Launch90", v, MAX_PATH);
     InterlockedExchange(&g_can_restore, installed || from_flash || is_our_agent(v) || file_exists(FLASH_AGENT));
-    if (from_flash || installed)
+    if (!g_board_ok)
+        InterlockedExchange(&g_setup, UI_SETUP_UNSUPPORTED);
+    else if (from_flash || installed)
         InterlockedExchange(&g_setup, UI_SETUP_NO);
     else
         InterlockedExchange(&g_setup, file_exists(UPDATE_DIR L"\\SHA256SUMS") || linux_installed() ?
@@ -2470,9 +2480,14 @@ static void paint(HDC dc, const RECT *clip)
     st.ov_title = g_ov_title;
     st.ov_body = g_ov_body;
     st.status = g_setup != UI_SETUP_NO || g_busy || g_status[0] ? g_status : NULL;
-    if (st.status && !st.status[0])
-        st.status = g_setup == UI_SETUP_READY ? L"Aberto pelo cartão: Dual Boot não instalado" :
-                    L"O cartão não tem o BigFoston OS";
+    if (st.status && !st.status[0]) {
+        if (g_setup == UI_SETUP_UNSUPPORTED)
+            st.status = L"Aparelho não suportado: só diagnóstico";
+        else if (g_setup == UI_SETUP_READY)
+            st.status = L"Aberto pelo cartão: Dual Boot não instalado";
+        else
+            st.status = L"O cartão não tem o BigFoston OS";
+    }
     if (g_ui_ok) {
         ui_paint(dc, &st, clip);
         return;

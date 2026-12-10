@@ -350,6 +350,9 @@ static void build_base(const ui_state_t *s)
     } else if (s->setup == UI_SETUP_NOFILES) {
         lsub = L"Prepare o cartão com o BigFoston OS Installer no computador";
         lbtn = L"Indisponível";
+    } else if (s->setup == UI_SETUP_UNSUPPORTED) {
+        lsub = L"Este aparelho não é um FOSTON FS-707DC";
+        lbtn = L"Indisponível";
     } else if (!s->linux_ok) {
         lsub = L"Linux não instalado na memória interna";
         lbtn = L"Indisponível";

@@ -167,6 +167,14 @@ int main(int argc, char **argv)
     s.linux_ok = 0;
     s.status = L"O cartão não tem o BigFoston OS";
     shot(mem, (unsigned short *)bits, dir, "12-cartao-sem-sistema", &s);
+    /* outro aparelho: só diagnóstico */
+    nlines = 0;
+    add(UI_L_INFO, L"bfagent 0.8.1 iniciado (\\SDMMC\\BigFoston).");
+    add(UI_L_WARN, L"Aparelho não suportado (plataforma 'AT10X0A', a do FS-707DC é APOLLO): só diagnóstico, sem "
+                   L"Dual Boot nem BigFoston OS.");
+    s.setup = UI_SETUP_UNSUPPORTED;
+    s.status = L"Aparelho não suportado: só diagnóstico";
+    shot(mem, (unsigned short *)bits, dir, "13-nao-suportado", &s);
     ui_free();
     return 0;
 }

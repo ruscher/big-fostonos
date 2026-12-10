@@ -19,8 +19,8 @@
 enum { UI_HIT_NONE, UI_HIT_LINUX, UI_HIT_CE, UI_HIT_RESTORE, UI_HIT_OV_OK, UI_HIT_OV_CANCEL };
 /* janela de confirmação desenhada por cima (só ela recebe toques) */
 enum { UI_OV_NONE, UI_OV_INSTALL, UI_OV_RESTORE, UI_OV_DONE };
-/* aberto pelo cartão sem o Dual Boot instalado */
-enum { UI_SETUP_NO, UI_SETUP_READY, UI_SETUP_NOFILES };
+/* aberto pelo cartão sem o Dual Boot instalado; UNSUPPORTED: outro aparelho, só diagnóstico */
+enum { UI_SETUP_NO, UI_SETUP_READY, UI_SETUP_NOFILES, UI_SETUP_UNSUPPORTED };
 /* tipo da linha do registro: o ícone e a cor */
 enum { UI_L_INFO, UI_L_OK, UI_L_WARN, UI_L_ERR, UI_L_PC };
 
