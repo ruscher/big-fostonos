@@ -14,7 +14,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk
 
 DOMAIN = "bigfoston-installer"
 _t = gettext.translation(DOMAIN, localedir=os.path.join(os.path.dirname(__file__), "..", "locale"), fallback=True)

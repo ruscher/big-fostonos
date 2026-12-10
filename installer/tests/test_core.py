@@ -7,15 +7,25 @@ import os
 import shutil
 import stat
 import zipfile
+from pathlib import Path
 
 import pytest
 from conftest import write_release
 
 from bigfoston_installer.core import install as inst
-from bigfoston_installer.core.manifest import ManifestError, identify, load_devices, parse_devices, parse_manifest
+from bigfoston_installer.core.manifest import ManifestError, identify, parse_devices, parse_manifest
 from bigfoston_installer.core.package import open_package
-from bigfoston_installer.core.storage import (BLOCK_BIG, BLOCK_FIXED, BLOCK_FS, BLOCK_RO, BLOCK_SYSTEM, Card,
-                                              Storage, StorageError, blockers)
+from bigfoston_installer.core.storage import (
+    BLOCK_BIG,
+    BLOCK_FIXED,
+    BLOCK_FS,
+    BLOCK_RO,
+    BLOCK_SYSTEM,
+    Card,
+    Storage,
+    StorageError,
+    blockers,
+)
 
 # ------------------------------------------------------------------ manifesto
 
@@ -171,8 +181,8 @@ def test_devices_refused(text, msg):
 # ------------------------------------------------------------------ regras do cartão
 
 def card(**kw):
-    base = dict(key="k", device="/dev/sdx1", label="SD", fs_type="vfat", fs_uuid="1234-ABCD", size=2 * 10 ** 9,
-                connection="usb", removable=True)
+    base = {"key": "k", "device": "/dev/sdx1", "label": "SD", "fs_type": "vfat", "fs_uuid": "1234-ABCD",
+            "size": 2 * 10 ** 9, "connection": "usb", "removable": True}
     base.update(kw)
     return Card(**base)
 
@@ -257,16 +267,16 @@ def run_install(sd, release_dir, corrupt=None, cancel_at=None):
 
 
 def test_install_ok(sd, release_dir):
-    ins, run, steps = run_install(sd, release_dir)
+    _, run, steps = run_install(sd, release_dir)
     info = run()
     b = os.path.join(sd, "BigFoston")
     assert sorted(os.listdir(os.path.join(b, "update"))) == ["SHA256SUMS", "fs707dc.dtb", "initrd.img", "zImage"]
-    assert open(os.path.join(b, "bfagent.exe.old"), "rb").read() == b"agente antigo"
-    assert open(os.path.join(sd, "iGO", "mapa.fbl"), "rb").read() == b"mapa" * 1000      # do usuário: intacto
-    assert open(os.path.join(b, "data", "settings.conf")).read() == "home_mode = 3\n"
-    sums = open(os.path.join(b, "update", "SHA256SUMS")).read()
+    assert Path(os.path.join(b, "bfagent.exe.old")).read_bytes() == b"agente antigo"
+    assert Path(os.path.join(sd, "iGO", "mapa.fbl")).read_bytes() == b"mapa" * 1000      # do usuário: intacto
+    assert Path(os.path.join(b, "data", "settings.conf")).read_text(encoding="utf-8") == "home_mode = 3\n"
+    sums = Path(os.path.join(b, "update", "SHA256SUMS")).read_text(encoding="utf-8")
     assert "  zImage\n" in sums and "linux/" not in sums and "bfagent" not in sums     # o formato do agente
-    assert info["version"] == "0.5.1" and json.load(open(os.path.join(b, "install.json")))["agent_version"] == "0.8.0"
+    assert info["version"] == "0.5.1" and json.loads(Path(os.path.join(b, "install.json")).read_text(encoding="utf-8"))["agent_version"] == "0.8.0"
     st = inst.card_state(sd)
     assert st["pending_update"] and st["prepared"]["version"] == "0.5.1"
     assert steps[-1].stage == "done" and steps[-1].done == steps[-1].total
@@ -277,16 +287,16 @@ def test_install_ok(sd, release_dir):
 
 
 def test_install_corrupt_card_leaves_card_as_it_was(sd, release_dir):
-    ins, run, _ = run_install(sd, release_dir, corrupt="BigFoston/update.tmp/initrd.img")
+    _, run, _ = run_install(sd, release_dir, corrupt="BigFoston/update.tmp/initrd.img")
     with pytest.raises(StorageError, match="initrd.img: o que ficou no cartão não confere"):
         run()
     b = os.path.join(sd, "BigFoston")
     assert sorted(os.listdir(b)) == ["bfagent.exe", "data"]
-    assert open(os.path.join(b, "bfagent.exe"), "rb").read() == b"agente antigo"
+    assert Path(os.path.join(b, "bfagent.exe")).read_bytes() == b"agente antigo"
 
 
 def test_install_cancel_cleans_up(sd, release_dir):
-    ins, run, _ = run_install(sd, release_dir, cancel_at=200_000)
+    _, run, _ = run_install(sd, release_dir, cancel_at=200_000)
     with pytest.raises(inst.Cancelled):
         run()
     assert sorted(os.listdir(os.path.join(sd, "BigFoston"))) == ["bfagent.exe", "data"]
@@ -301,7 +311,7 @@ def test_install_replaces_pending_update(sd, release_dir, tmp_path):
     assert st["prepared"]["version"] == "0.5.2"
     pkg = open_package(other)
     want = {f.name.split("/")[-1]: f.sha256 for f in pkg.release.files}
-    got = dict(reversed(ln.split("  ")) for ln in open(os.path.join(sd, "BigFoston", "update", "SHA256SUMS")).read().split("\n") if ln)
+    got = dict(reversed(ln.split("  ")) for ln in Path(os.path.join(sd, "BigFoston", "update", "SHA256SUMS")).read_text(encoding="utf-8").split("\n") if ln)
     assert all(want[k] == v for k, v in got.items())
     assert inst.verify_card(DirStorage(sd, card()), card(), lambda s: None) == []
 
@@ -345,7 +355,7 @@ def test_backup_bigfoston_and_verify(sd, tmp_path):
     os.makedirs(dest_parent)
     b = bk.Backup(card(), sd, dest_parent, bk.SCOPE_BIGFOSTON, lambda s: None)
     out = b.run()
-    meta = json.load(open(os.path.join(out, "backup.json")))
+    meta = json.loads(Path(os.path.join(out, "backup.json")).read_text(encoding="utf-8"))
     assert sorted(meta["files"]) == ["BigFoston/bfagent.exe", "BigFoston/data/settings.conf"]
     assert bk.verify(out) == []
     with open(os.path.join(out, "files", "BigFoston", "data", "settings.conf"), "a") as f:
@@ -358,7 +368,7 @@ def test_backup_all_and_not_on_card(sd, tmp_path):
     with pytest.raises(StorageError, match="próprio cartão"):
         bk.Backup(card(), sd, os.path.join(sd, "BigFoston"), bk.SCOPE_ALL, lambda s: None)
     out = bk.Backup(card(), sd, str(tmp_path), bk.SCOPE_ALL, lambda s: None).run()
-    assert "iGO/mapa.fbl" in json.load(open(os.path.join(out, "backup.json")))["files"]
+    assert "iGO/mapa.fbl" in json.loads(Path(os.path.join(out, "backup.json")).read_text(encoding="utf-8"))["files"]
 
 
 def test_remove_from_card_keeps_user_files(sd, release_dir):

@@ -10,9 +10,9 @@ import os
 import gi
 
 gi.require_version("Gio", "2.0")
-from gi.repository import Gio, GLib  # noqa: E402
+from gi.repository import Gio, GLib
 
-from ..core.storage import SYSTEM_MOUNTS, Card, Storage, StorageError  # noqa: E402
+from ..core.storage import SYSTEM_MOUNTS, Card, Storage, StorageError
 
 BUS = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"

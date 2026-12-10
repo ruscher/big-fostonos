@@ -24,8 +24,8 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from .manifest import AGENT_FILE, ManifestError, Release
 from .package import CHUNK, Package
@@ -265,4 +265,4 @@ def remove_from_card(mount: str) -> list[str]:
     return removed
 
 
-__all__ = ["remove_from_card", "Installer", "Step", "Cancelled", "card_state", "verify_card", "ManifestError", "StorageError"]
+__all__ = ["Cancelled", "Installer", "ManifestError", "Step", "StorageError", "card_state", "remove_from_card", "verify_card"]

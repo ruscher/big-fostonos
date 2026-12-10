@@ -25,9 +25,10 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(TOP, "installer"))
-from bigfoston_installer.core.package import open_package, parse_sha256sums  # noqa: E402
+from bigfoston_installer.core.package import open_package, parse_sha256sums
+
 sys.path.insert(0, os.path.join(TOP, "tools", "bigfoston"))
-from bfagent import dtb_with_epoch  # noqa: E402  (o mesmo DTB que o linux-update.py e o bfagent.py gravam)
+from bfagent import dtb_with_epoch  # o mesmo DTB que o linux-update.py e o bfagent.py gravam
 
 # nunca num pacote público: a chave do construtor daria acesso root a todo FOSTON instalado, e a
 # chave de host fixa deixaria qualquer um se passar pelo aparelho
@@ -63,7 +64,7 @@ def sha256(path):
 
 def read_version(path, pattern):
     with open(path, encoding="utf-8") as f:
-        m = re.search(pattern, f.read(), re.M)
+        m = re.search(pattern, f.read(), re.MULTILINE)
     if not m:
         raise SystemExit(f"versão não encontrada em {path}")
     return m.group(1)

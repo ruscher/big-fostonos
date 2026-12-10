@@ -31,8 +31,7 @@ def write_release(root, version="0.5.1", sizes=FILES, seed=1, mutate=None):
     with open(os.path.join(root, "manifest.json"), "w") as f:
         json.dump(m, f)
     with open(os.path.join(root, "SHA256SUMS"), "w") as f:
-        for n in sizes:
-            f.write(f"{entries[n]['sha256']}  {n}\n")
+        f.writelines(f"{entries[n]['sha256']}  {n}\n" for n in sizes)
     return m
 
 

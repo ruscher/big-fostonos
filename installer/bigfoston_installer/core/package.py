@@ -15,8 +15,8 @@ import shutil
 import stat
 import tempfile
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from .manifest import AGENT_FILE, LINUX_FILES, MAX_SIZE, ManifestError, Release, parse_manifest
 

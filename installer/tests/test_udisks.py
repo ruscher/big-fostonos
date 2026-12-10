@@ -26,7 +26,7 @@ def loop_card(tmp_path, monkeypatch):
     subprocess.run(["mkfs.fat", "-F", "32", "-n", "TESTSD", img], check=True, capture_output=True)
     # só pede autorização ao polkit (pode abrir uma janela de senha) com BIGFOSTON_TEST_POLKIT=1
     flags = [] if os.environ.get("BIGFOSTON_TEST_POLKIT") == "1" else ["--no-user-interaction"]
-    r = subprocess.run(["udisksctl", "loop-setup", *flags, "-f", img], capture_output=True, text=True)
+    r = subprocess.run(["udisksctl", "loop-setup", *flags, "-f", img], capture_output=True, text=True, check=False)
     if r.returncode:
         pytest.skip("udisksctl loop-setup não permitido: " + r.stderr.strip())
     dev = re.search(r"(/dev/loop\d+)", r.stdout).group(1)
@@ -42,11 +42,9 @@ def loop_card(tmp_path, monkeypatch):
     try:
         yield st, card
     finally:
-        try:
+        if card:
             st.unmount(card)
-        except Exception:
-            pass
-        subprocess.run(["udisksctl", "loop-delete", "--no-user-interaction", "-b", dev], capture_output=True)
+        subprocess.run(["udisksctl", "loop-delete", "--no-user-interaction", "-b", dev], capture_output=True, check=True)
 
 
 def test_prepare_real_fat32(loop_card, release_dir):

@@ -18,12 +18,12 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "tests"))
 os.environ.setdefault("GTK_CSD", "1")
 
-import test_ui as t  # noqa: E402  (FakeStorage, pump, wait_for, find, find_all)
-from gi.repository import Adw, Gio, GLib, Graphene, Gtk  # noqa: E402
+import test_ui as t  # FakeStorage, pump, wait_for, find, find_all
+from gi.repository import Adw, Gio, GLib, Graphene, Gtk
 
-from bigfoston_installer.core.package import open_package  # noqa: E402
-from bigfoston_installer.ui.common import load_css  # noqa: E402
-from bigfoston_installer.ui.window import InstallerWindow  # noqa: E402
+from bigfoston_installer.core.package import open_package
+from bigfoston_installer.ui.common import load_css
+from bigfoston_installer.ui.window import InstallerWindow
 
 
 def save(win, out, name):
@@ -64,7 +64,7 @@ def main():
     w.set_default_size(900, 720)
     w.present()
     t.pump(0.8)
-    top = lambda: w.nav.get_visible_page()  # noqa: E731
+    top = lambda: w.nav.get_visible_page()
 
     save(w, out, "01-inicio")
     shown = "/home/usuario/BigFoston-Backups"         # o que aparece nas capturas (o real é temporário)
