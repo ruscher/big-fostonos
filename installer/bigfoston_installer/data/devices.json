@@ -8,14 +8,7 @@
       "cpu": "MediaTek MT3351 (ARM1176, ARMv6, sem VFP)",
       "os": "Windows CE 5.0 build 1400, plataforma APOLLO, OEM MTK",
       "screen": "7\" 800×480, toque resistivo de um ponto",
-      "notes": "Testado numa unidade (firmware com navegador iGO 8). Outras revisões vendidas com o mesmo nome podem ter hardware diferente.",
-      "match": {
-        "os": "Windows CE 5.0 build 1400",
-        "oem": "MTK",
-        "platform": "APOLLO",
-        "screen": "800x480",
-        "main_id": "0x410fb764"
-      }
+      "notes": "Testado numa unidade (firmware com navegador iGO 8). Outras revisões vendidas com o mesmo nome podem ter hardware diferente."
     },
     {
       "id": "yfatlas4-at10x0a",
@@ -24,13 +17,7 @@
       "cpu": "SiRF AT550 (ARM1136JF-S, ARMv6), lido pela HAL do aparelho",
       "os": "Windows CE 6.0, plataforma AT10X0A, OEM YFAtlas4",
       "screen": "4,3\" 480×272",
-      "notes": "Testado numa unidade pelo agente: outro SoC, outra memória (~56 MB) e outra tela. O kernel, o DTB e o carregador do BigFoston OS são do MediaTek MT3351; o agente só faz diagnóstico nele. Pelo USB aparece como 045e:ffff \"SiRF GPS HH\".",
-      "match": {
-        "os": "Windows CE 6.0",
-        "oem": "YFAtlas4",
-        "platform": "AT10X0A",
-        "screen": "480x272"
-      }
+      "notes": "Testado numa unidade pelo agente: outro SoC, outra memória (~56 MB) e outra tela. O kernel, o DTB e o carregador do BigFoston OS são do MediaTek MT3351; o agente só faz diagnóstico nele. Pelo USB aparece como 045e:ffff \"SiRF GPS HH\"."
     }
   ]
 }

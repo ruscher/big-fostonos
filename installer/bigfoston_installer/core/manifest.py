@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from importlib import resources
 
 FORMAT = 1
@@ -134,8 +134,6 @@ DEVICES_FORMAT = 2
 # partida, tela, toque e cartão testados, o resto não. Só esses dois instalam; os outros, só diagnóstico.
 STATES = ("verified", "partially_verified", "experimental", "unknown", "unsupported")
 TEXT_FIELDS = ("id", "name", "cpu", "os", "screen")
-# chaves do "info" do agente e "main_id" do "cpu" (registro CP15 do processador)
-MATCH_KEYS = ("os", "oem", "platform", "screen", "main_id")
 
 
 @dataclass(frozen=True)
@@ -147,8 +145,6 @@ class Device:
     os: str
     screen: str
     notes: str = ""
-    # o que o agente informa e confirma o modelo: todas precisam bater, o processador inclusive
-    match: dict = field(default_factory=dict)
 
     @property
     def installable(self) -> bool:
@@ -165,14 +161,8 @@ def _device(d) -> Device:
         raise ManifestError(f"devices.json: {d['id']}: \"notes\" é texto")
     if d.get("state") not in STATES:
         raise ManifestError(f"devices.json: {d['id']}: estado desconhecido {d.get('state')!r}")
-    match = d.get("match", {})
-    if not isinstance(match, dict) or set(match) - set(MATCH_KEYS) \
-            or not all(isinstance(v, str) and v for v in match.values()):
-        raise ManifestError(f"devices.json: {d['id']}: \"match\" aceita só {', '.join(MATCH_KEYS)} (texto)")
-    if d["state"] in ("verified", "partially_verified") and "main_id" not in match:
-        raise ManifestError(f"devices.json: {d['id']}: um aparelho que instala precisa de \"main_id\" no \"match\"")
     return Device(id=d["id"], name=d["name"], state=d["state"], cpu=d["cpu"], os=d["os"], screen=d["screen"],
-                  notes=d.get("notes", ""), match=match)
+                  notes=d.get("notes", ""))
 
 
 def parse_devices(text: str) -> list[Device]:
@@ -193,17 +183,3 @@ def load_devices() -> list[Device]:
     """Os aparelhos conhecidos (data/devices.json, dentro do pacote do instalador)."""
     return parse_devices(resources.files("bigfoston_installer").joinpath("data/devices.json").read_text("utf-8"))
 
-
-def device_by_id(device_id: str) -> Device | None:
-    for d in load_devices():
-        if d.id == device_id:
-            return d
-    return None
-
-
-def identify(agent_info: dict[str, str]) -> Device | None:
-    """O aparelho cujo "match" bate com o que o agente informou ("info" mais o "main_id" do "cpu")."""
-    for d in load_devices():
-        if d.match and all(agent_info.get(k, "").strip().startswith(v) for k, v in d.match.items()):
-            return d
-    return None

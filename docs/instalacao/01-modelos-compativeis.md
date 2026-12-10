@@ -8,7 +8,7 @@
 |---|:-:|---|
 | <img src="../art/foston-fs707dc-produto.png" width="90"><br>**FOSTON FS-707DC** | ✅ **Compatível e testado em hardware real** | boot, tela, toque, som, SD, USB, GPS, Bluetooth, TV, FM, bateria, Dual Boot e atualização pelo cartão; a instalação **pelo toque** (agente 0.8.0) é nova e ainda não rodou no aparelho ([ver nota](04-instalar-no-foston.md#-estado-de-teste)) |
 | Outros modelos FOSTON | ❓ não testado | o instalador recusa: o pacote só aceita `foston-fs707dc` |
-| Outros navegadores 7" com Windows CE e MediaTek MT3351 | ❓ não testado | o kernel, o DTB e o agente foram feitos para esta placa; endereços e pinos mudam entre fabricantes |
+| Outros navegadores 7" com Windows CE e MediaTek MT3351 | ❓ não testado | o kernel, o DTB e o agente foram feitos para esta placa; endereços e pinos mudam entre fabricantes. Com o mesmo chip e o mesmo Windows CE da MediaTek, o agente não os distingue do FS-707DC: não instale sem antes conferir a placa |
 | Navegador 4,3" SiRF Atlas-IV (OEM `YFAtlas4`, plataforma `AT10X0A`) | ⛔ **testado: incompatível** | lido pelo agente numa unidade: SiRF AT550 (ARM1136JF-S), Windows CE 6.0, ~56 MB de RAM, tela 480×272. No USB é `045e:ffff` "SiRF GPS HH", o mesmo par do FS-707DC: por isso o par USB não identifica o modelo |
 | Navegadores com outro processador (SiRF Atlas, Samsung S3C e outros) | ⛔ incompatível | outra arquitetura de placa: o kernel não inicia. Desde o agente 0.8.1, ele mesmo recusa o Dual Boot e o início do Linux fora do FS-707DC e fica só no diagnóstico |
 
@@ -32,9 +32,8 @@ No FOSTON: **Ajustes → seta para a direita → Sistema de Informação**. O qu
 | Navegador de fábrica | iGO 8 | arquivos do cartão |
 | Bootloader | EBoot `JWD B.13D.000000.101025.V2.0.6` | argumentos de boot em RAM |
 
-Com o agente rodando, ele confirma o modelo: `os`, `oem`, `platform` e `screen` do comando
-`info` e o processador (`main_id` do comando `cpu`) precisam todos bater com a lista em
-[`installer/bigfoston_installer/data/devices.json`](../../installer/bigfoston_installer/data/devices.json).
+O próprio agente confere o processador, a plataforma e o OEM antes de instalar o Dual Boot
+ou iniciar o Linux, e recusa os outros valores ([Dual Boot: só no FS-707DC](../dual-boot.md#só-no-fs-707dc)).
 
 ## Hardware do FS-707DC e o que o BigFoston OS usa
 

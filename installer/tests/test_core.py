@@ -13,7 +13,7 @@ import pytest
 from conftest import write_release
 
 from bigfoston_installer.core import install as inst
-from bigfoston_installer.core.manifest import ManifestError, identify, parse_devices, parse_manifest
+from bigfoston_installer.core.manifest import ManifestError, load_devices, parse_devices, parse_manifest
 from bigfoston_installer.core.package import open_package
 from bigfoston_installer.core.storage import (
     BLOCK_BIG,
@@ -141,23 +141,9 @@ def test_not_a_package(tmp_path):
 
 # ------------------------------------------------------------------ compatibilidade
 
-FS707DC_INFO = {"os": "Windows CE 5.0 build 1400 ", "oem": "MTK", "platform": "APOLLO",
-                "screen": "800x480 16 bpp", "main_id": "0x410fb764"}       # docs/01-hardware.md
-
-
-@pytest.mark.parametrize(("change", "expected"), [
-    ({}, "foston-fs707dc"),
-    ({"platform": "OUTRA"}, None),
-    ({"main_id": "0x41129200"}, None),                                   # mesmo CE, outro processador
-    ({"main_id": ""}, None),                                             # agente sem o "cpu"
-    ({"os": "Windows CE 6.0 build 0 ", "oem": "YFAtlas4", "platform": "AT10X0A",  # unidade SiRF
-      "screen": "480x272 16 bpp", "main_id": ""}, "yfatlas4-at10x0a"),
-])
-def test_identify(change, expected):
-    """Guards: security refusal: o build do Windows CE sozinho não identifica o aparelho."""
-    found = identify(dict(FS707DC_INFO, **change))
-    assert (found.id if found else None) == expected
-    assert found is None or found.installable is (expected == "foston-fs707dc")
+def test_shipped_devices():
+    """Guards: security refusal: só o FS-707DC instala; a unidade SiRF testada fica recusada."""
+    assert {d.id: d.installable for d in load_devices()} == {"foston-fs707dc": True, "yfatlas4-at10x0a": False}
 
 
 GOOD = {"id": "x", "name": "X", "state": "experimental", "cpu": "c", "os": "o", "screen": "s"}
@@ -169,8 +155,6 @@ GOOD = {"id": "x", "name": "X", "state": "experimental", "cpu": "c", "os": "o", 
     (json.dumps({"format": 2, "devices": [dict(GOOD, name="")]}), "'name'"),
     (json.dumps({"format": 2, "devices": [dict(GOOD, state="tested")]}), "estado"),
     (json.dumps({"format": 2, "devices": [dict(GOOD, notes=1)]}), "notes"),
-    (json.dumps({"format": 2, "devices": [dict(GOOD, match={"serial": "1"})]}), "match"),
-    (json.dumps({"format": 2, "devices": [dict(GOOD, state="verified", match={"oem": "MTK"})]}), "main_id"),
     (json.dumps({"format": 2, "devices": [GOOD, GOOD]}), "repetido"),
 ])
 def test_devices_refused(text, msg):

@@ -42,16 +42,15 @@ recusa links simbólicos, `..`, arquivos extras, tamanhos acima do que o agente 
 
 Um aparelho Windows CE pelo próprio cabo (USB `045e:ffff`) é marcado: a interface avisa que
 arquivos grandes por esse caminho não são confiáveis. O par `045e:ffff` é o armazenamento USB
-do Windows CE da Microsoft, comum a qualquer aparelho CE: não identifica o FOSTON. O modelo só
-é confirmado pelo agente (BFP `info` e `cpu`), e outro aparelho Microsoft (`045e:*`) não ganha
-a exceção de disco fixo. A identidade (série/modelo do leitor, UUID do FAT e
+do Windows CE da Microsoft, comum a qualquer aparelho CE: não identifica o FOSTON. Quem
+recusa outro aparelho é o próprio agente, no aparelho (`bf_board_check`, em `docs/dual-boot.md`),
+e outro aparelho Microsoft (`045e:*`) não ganha a exceção de disco fixo. A identidade (série/modelo do leitor, UUID do FAT e
 tamanho) é conferida de novo antes de gravar e depois de cada remontagem.
 
 ## Lista de aparelhos (`data/devices.json`, format 2)
 
-Cada aparelho tem `id`, `name`, `state`, `cpu`, `os`, `screen`, `notes` e `match`. O `match`
-aceita `os`, `oem`, `platform`, `screen` (do `info` do agente) e `main_id` (do `cpu`); o
-aparelho é reconhecido quando todos começam com o valor da lista.
+Cada aparelho tem `id`, `name`, `state`, `cpu`, `os`, `screen` e `notes`; a página de
+compatibilidade do instalador mostra a lista.
 
 | `state` | Significa | Instala |
 |---|---|:-:|
@@ -61,9 +60,8 @@ aparelho é reconhecido quando todos começam com o valor da lista.
 | `unknown` | nunca testado | não |
 | `unsupported` | testado e incompatível | não |
 
-Um aparelho que instala precisa de `main_id`: o mesmo Windows CE com outro processador não
-é o mesmo aparelho. O carregador (`parse_devices`) recusa formato ou estado desconhecido,
-chave de `match` fora da lista, `id` repetido e campo de texto vazio ou de outro tipo.
+O carregador (`parse_devices`) recusa formato ou estado desconhecido, `id` repetido e campo
+de texto vazio ou de outro tipo.
 
 ## Preparo do cartão (`install.Installer`)
 
