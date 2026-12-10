@@ -53,18 +53,23 @@ def _disks_under(name: str) -> set[str]:
 
 def _system_disks() -> set[str]:
     """Discos físicos por trás das montagens do sistema e do swap."""
-    sources = []
+    sources = []                     # (maj:min, origem)
     with open(f"{PROC}/self/mountinfo", encoding="utf-8") as f:
         for line in f:
             fields, _, tail = line.partition(" - ")
-            mount_point = fields.split()[4]
-            if mount_point in SYSTEM_MOUNTS:
-                sources.append(tail.split()[1])
+            fields = fields.split()
+            if fields[4] in SYSTEM_MOUNTS:
+                sources.append((fields[2], tail.split()[1]))
     with open(f"{PROC}/swaps", encoding="utf-8") as f:
-        sources += [line.split()[0] for line in f.readlines()[1:]]
+        sources += [("", line.split()[0]) for line in f.readlines()[1:]]
     disks = set()
-    for src in sources:
-        if src.startswith("/dev/"):
+    for dev_number, src in sources:
+        # o número do dispositivo vale também para "/dev/root" (kernel sem initramfs); o btrfs
+        # monta com um número anônimo, sem nó em /sys/dev/block, e aí vale o caminho da origem
+        node = f"{SYS}/dev/block/{dev_number}"
+        if dev_number and os.path.exists(node):
+            disks |= _disks_under(os.path.basename(os.path.realpath(node)))
+        elif src.startswith("/dev/"):
             disks |= _disks_under(os.path.basename(os.path.realpath(src)))
     return disks
 

@@ -42,9 +42,12 @@ def loop_card(tmp_path, monkeypatch):
     try:
         yield st, card
     finally:
-        if card:
-            st.unmount(card)
-        subprocess.run(["udisksctl", "loop-delete", "--no-user-interaction", "-b", dev], capture_output=True, check=True)
+        try:
+            if card:
+                st.unmount(card)
+        finally:
+            subprocess.run(["udisksctl", "loop-delete", "--no-user-interaction", "-b", dev], capture_output=True,
+                           check=True)
 
 
 def test_prepare_real_fat32(loop_card, release_dir):
@@ -93,15 +96,21 @@ def test_system_disk_through_lvm_luks(tmp_path, monkeypatch):
     (usb / "idProduct").write_text("ffff\n")
     (block("sdx", "usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdx") / "device").symlink_to(scsi)
     (block("sdx1", "usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdx/sdx1") / "partition").touch()
+    block("sdy", "pci1/sdy")              # /boot com origem "/dev/root": só o número 8:65 leva ao disco
+    (block("sdy1", "pci1/sdy/sdy1") / "partition").touch()
+    (sys_root / "dev/block").mkdir(parents=True)
+    (sys_root / "dev/block/8:65").symlink_to(sys_root / "devices/pci1/sdy/sdy1")
     (proc / "self").mkdir(parents=True)
     (proc / "self/mountinfo").write_text(
         "22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/dm-1 rw\n"
+        "23 22 8:65 / /boot rw,relatime shared:2 - ext4 /dev/root rw\n"
+        "24 22 0:31 / /var rw,relatime shared:3 - btrfs /dev/dm-1 rw\n"
         "40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
     (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n")
     monkeypatch.setattr(u, "SYS", str(sys_root))
     monkeypatch.setattr(u, "PROC", str(proc))
 
-    assert u._system_disks() == {"nvme0n1"}
+    assert u._system_disks() == {"nvme0n1", "sdy"}
     assert u._disks_under("sdx1") == {"sdx"}
     assert u._usb_id("sdx") == "045e:ffff"
     assert u._usb_id("nvme0n1") == ""
