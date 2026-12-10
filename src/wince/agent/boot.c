@@ -43,7 +43,6 @@
 #define FB_END   0x04000000u
 #define LIST_ENTRIES ((PAGE / 12u) - 1u)  /* last entry links to the next list page */
 
-typedef BOOL (WINAPI *SetKMode_t)(BOOL);
 typedef BOOL (WINAPI *LockPages_t)(LPVOID, DWORD, PDWORD, int);
 
 /* ---------------------------------------------------------------- stub
@@ -336,10 +335,21 @@ static DWORD file_size(const WCHAR *path)
     return size == 0xFFFFFFFFu ? 0 : size;
 }
 
-/* The FS-707DC identity the memory map above was measured on; the installer's devices.json
- * lists the same values. The same Windows CE image on another SoC would take the jump through
- * foreign addresses, so every Linux start and the Dual Boot install refuse anything else. */
+/* The FS-707DC identity the memory map above was measured on (docs/01-hardware.md). The same
+ * Windows CE image on another SoC would take the jump through foreign addresses, so every Linux
+ * start and the Dual Boot install refuse anything else. */
 #define BOARD_MAIN_ID 0x410FB764u     /* ARM1176JZ-S r0p4 (CP15 c0) */
+
+int bf_kmode_enter(SetKMode_t setk, BOOL *previous)
+{
+    DWORD cpsr;
+    *previous = setk(TRUE);
+    __asm__ __volatile__("mrs %0, cpsr" : "=r"(cpsr));
+    if ((cpsr & 0x1Fu) != 0x10u)          /* not USR */
+        return 1;
+    setk(*previous);
+    return 0;
+}
 
 int bf_board_check(char *err, size_t err_len)
 {
@@ -347,8 +357,6 @@ int bf_board_check(char *err, size_t err_len)
     WCHAR text[64];
     DWORD id;
     BOOL previous;
-    /* the strings first: CP15 is read only where SetKMode is known to grant it, since on another
-     * board's CE an mrc from a thread SetKMode did not elevate kills the agent (undefined instruction) */
     text[0] = 0;
     SystemParametersInfoW(257 /* SPI_GETPLATFORMTYPE */, sizeof(text), text, 0);
     if (wcscmp(text, L"APOLLO")) {
@@ -366,7 +374,10 @@ int bf_board_check(char *err, size_t err_len)
         BERR(L"SetKMode indisponível: não dá para ler o processador");
         return 0;
     }
-    previous = setk(TRUE);
+    if (!bf_kmode_enter(setk, &previous)) {
+        BERR(L"SetKMode não dá o modo privilegiado: não dá para ler o processador");
+        return 0;
+    }
     __asm__ __volatile__("mrc p15, 0, %0, c0, c0, 0" : "=r"(id));
     setk(previous);
     if (id != BOARD_MAIN_ID) {

@@ -127,7 +127,6 @@ static void log_add(int kind, const WCHAR *src)
 /* --------------------------------------------- kernel/coredll entry points */
 
 typedef BOOL (WINAPI *VirtualCopy_t)(LPVOID, LPVOID, DWORD, DWORD);
-typedef BOOL (WINAPI *SetKMode_t)(BOOL);
 typedef DWORD (WINAPI *SetProcPermissions_t)(DWORD);
 typedef void (WINAPI *CacheSync_t)(int);
 typedef BOOL (WINAPI *KernelIoControl_t)(DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD);
@@ -873,7 +872,10 @@ static void cmd_cpu(const bfp_msg *req)
         respond_error(req, BFP_E_DENIED, 0, "SetKMode unavailable");
         return;
     }
-    previous = p_SetKMode(TRUE);
+    if (!bf_kmode_enter(p_SetKMode, &previous)) {
+        respond_error(req, BFP_E_DENIED, 0, "SetKMode did not grant a privileged mode");
+        return;
+    }
     __asm__ __volatile__(
         "mrc p15, 0, %0, c0, c0, 0\n\t"
         "mrc p15, 0, %1, c0, c0, 1\n\t"
@@ -1168,6 +1170,10 @@ static void cmd_boot(const bfp_msg *req)
     if (args.dry_run) {
         int ok = bf_boot(&args, err, sizeof(err));
         respond_error(req, ok ? BFP_OK : BFP_E_SYSTEM, ok ? 0 : GetLastError(), err);
+        return;
+    }
+    if (!bf_board_check(err, sizeof(err))) {
+        respond_error(req, BFP_E_DENIED, 0, err);
         return;
     }
     respond(req, BFP_OK, (const uint8_t *)"booting", 7);
@@ -1920,6 +1926,8 @@ static void do_autoboot(void)
     args.kernel_max = 8u << 20;
     args.dtb_max = 64u << 10;
     args.initrd_max = 12u << 20;
+    if (!bf_board_check(err, sizeof(err)))
+        goto failed;
     /* o DTB vai para a memória e recebe a hora do relógio do CE (não há driver de RTC no Linux) */
     f = CreateFileW(LINUX_DIR L"\\fs707dc.dtb", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f != INVALID_HANDLE_VALUE) {
@@ -1952,7 +1960,10 @@ static void do_autoboot(void)
         fclose(g_log);
         g_log = NULL;
     }
-    if (!bf_boot(&args, err, sizeof(err))) {
+    if (bf_boot(&args, err, sizeof(err)))
+        return;
+failed:
+    {
         WCHAR w[240];
         MultiByteToWideChar(CP_UTF8, 0, err, -1, w, 239);
         w[239] = 0;

@@ -33,9 +33,16 @@ O cartão tocado fica destacado enquanto o dedo está nele; soltar fora não faz
 O carregador (`boot.c`) depende do mapa de memória medido no FS-707DC. Antes de instalar o
 Dual Boot e antes de qualquer início do Linux (toque, contagem ou `bfagent.py boot`), o agente
 confere três valores com `bf_board_check`: o processador (CP15 `main_id=0x410fb764`), a
-plataforma `APOLLO` e o OEM `MTK`. Noutra placa ele mostra "Aparelho não suportado", não grava
-nada e continua respondendo aos comandos de diagnóstico. Os mesmos valores estão no `match`
-de `installer/bigfoston_installer/data/devices.json`: mudar um exige mudar o outro.
+plataforma `APOLLO` e o OEM `MTK`. Com outro processador, plataforma ou OEM ele mostra
+"Aparelho não suportado", não grava nada e continua respondendo aos comandos de diagnóstico.
+
+O CP15 só é lido quando o `SetKMode` deixa a thread num modo privilegiado (`bf_kmode_enter`
+confere o CPSR): no Windows CE 6 ele volta sem elevar, e um `mrc` no modo usuário derruba o
+agente. Nesse caso o comando `cpu` responde `BFP_E_DENIED`.
+
+Esses valores são do chip MT3351 e do Windows CE da MediaTek, não só do FOSTON: outro
+navegador com o mesmo chip e o mesmo Windows CE passa na conferência, embora endereços e
+pinos possam mudar ([modelos compatíveis](instalacao/01-modelos-compativeis.md)).
 
 ## Como é desenhada (`src/wince/agent/ui.c`)
 
