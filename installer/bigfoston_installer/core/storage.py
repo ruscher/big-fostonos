@@ -5,10 +5,15 @@ O núcleo só conhece a classe Card e a interface Storage; a implementação do 
 
 Regras (eligibility):
   - nunca um disco que contém o sistema do computador (/, /boot, /home, /usr, /var...);
-  - nunca um disco fixo (não removível) nem um volume sem sistema de arquivos FAT;
+  - nunca um disco fixo: só mídia removível (leitor de cartão), SD interno ou o aparelho
+    Windows CE pelo cabo; um HD ou SSD externo USB é fixo, embora o UDisks o chame de "Removable";
+  - nunca um volume sem sistema de arquivos FAT;
   - nunca acima de 32 GB (SDXC/exFAT: não testados no FOSTON); só leitura: bloqueado;
-  - o FOSTON pelo próprio cabo USB (modo pendrive) é marcado: só operações pequenas;
-  - a identidade (aparelho, série, UUID e tamanho) é conferida de novo antes de gravar.
+  - um aparelho Windows CE pelo próprio cabo (045e:ffff, modo pendrive) é marcado: só operações
+    pequenas. O par 045e:ffff é o do Windows CE da Microsoft, não do FOSTON: o modelo só é
+    confirmado pelo agente (BFP);
+  - a identidade (série, modelo, UUID e tamanho) é conferida de novo antes de gravar; a porta
+    USB não entra nela, porque o mesmo cartão volta noutra porta depois de ser religado.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 """
@@ -18,7 +23,7 @@ from dataclasses import dataclass, field
 
 GB = 1000 ** 3
 MAX_CARD = 34 * GB                 # 32 GB nominal (o cartão "32 GB" tem ~31,9 GB)
-FOSTON_USB_VENDOR = "045e"         # o FOSTON se apresenta como Microsoft (CE): 045e:ffff pendrive
+WINCE_STORAGE_USB_ID = "045e:ffff"  # Windows CE "Mass Storage" (Microsoft): qualquer aparelho CE
 SYSTEM_MOUNTS = ("/", "/boot", "/boot/efi", "/efi", "/home", "/usr", "/var", "/opt", "/srv", "/root")
 
 # por que um volume não pode ser usado (mensagens para o usuário)
@@ -41,18 +46,18 @@ class Card:
     drive_model: str = ""
     drive_serial: str = ""
     connection: str = ""         # usb, sdio, ...
-    removable: bool = True
+    removable: bool = True       # mídia removível (bit RMB): leitor de cartão, pendrive
     read_only: bool = False
     mount_point: str = ""
     free: int = -1               # bytes livres (-1: desconhecido, não montado)
-    usb_vendor: str = ""         # idVendor do aparelho USB, se houver
+    usb_id: str = ""             # "idVendor:idProduct" do aparelho USB, se houver
     system_disk: bool = False    # o mesmo disco tem /, /home...
     has_bigfoston: bool = False  # já tem a pasta BigFoston/
     extra: dict = field(default_factory=dict)
 
     @property
-    def is_foston_usb(self) -> bool:
-        return self.usb_vendor.lower() == FOSTON_USB_VENDOR
+    def is_wince_storage(self) -> bool:
+        return self.usb_id.lower() == WINCE_STORAGE_USB_ID
 
     @property
     def identity(self) -> tuple:
@@ -62,8 +67,8 @@ class Card:
     @property
     def title(self) -> str:
         name = " ".join(x for x in (self.drive_vendor, self.drive_model) if x).strip()
-        if self.is_foston_usb:
-            name = "FOSTON (cabo USB)"
+        if self.is_wince_storage:
+            name = "Aparelho Windows CE (cabo USB)"
         return name or "Cartão de memória"
 
 
@@ -72,7 +77,7 @@ def blockers(card: Card) -> list[str]:
     out = []
     if card.system_disk:
         out.append(BLOCK_SYSTEM)
-    if not card.removable and card.connection not in ("usb", "sdio") and not card.is_foston_usb:
+    if not (card.removable or card.connection == "sdio" or card.is_wince_storage):
         out.append(BLOCK_FIXED)
     if card.fs_type != "vfat":
         out.append(BLOCK_FS)
@@ -85,8 +90,8 @@ def blockers(card: Card) -> list[str]:
 
 def warnings(card: Card) -> list[str]:
     out = []
-    if card.is_foston_usb:
-        out.append("Pelo cabo USB do FOSTON a cópia de arquivos grandes não é confiável: "
+    if card.is_wince_storage:
+        out.append("Pelo cabo USB do aparelho a cópia de arquivos grandes não é confiável: "
                    "use um leitor de cartões para instalar o sistema.")
     if 0 <= card.free < 64 * 1000 * 1000:
         out.append("Pouco espaço livre no cartão.")

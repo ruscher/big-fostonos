@@ -156,7 +156,19 @@ def test_blockers():
     assert BLOCK_BIG in blockers(card(size=64 * 10 ** 9))
     assert BLOCK_RO in blockers(card(read_only=True))
     assert blockers(card(size=31_900_000_000)) == []                    # SDHC de 32 GB testado
-    assert card(usb_vendor="045e").is_foston_usb
+
+
+@pytest.mark.parametrize(("kw", "fixed"), [
+    ({}, False),                                                          # leitor de cartão USB
+    ({"removable": False, "connection": "sdio"}, False),                  # leitor SD interno
+    ({"removable": False, "usb_id": "045e:ffff"}, False),                 # Windows CE pelo cabo
+    ({"removable": False}, True),                                         # HD/SSD externo USB
+    ({"removable": False, "usb_id": "045e:0745"}, True),                  # outro aparelho Microsoft
+])
+def test_fixed_disk_rule(kw, fixed):
+    """Guards: security refusal: só mídia removível; USB sozinho ou o fabricante 045e não bastam."""
+    assert (BLOCK_FIXED in blockers(card(**kw))) is fixed
+    assert card(**kw).is_wince_storage is (kw.get("usb_id") == "045e:ffff")
 
 
 # ------------------------------------------------------------------ transação (armazenamento falso)

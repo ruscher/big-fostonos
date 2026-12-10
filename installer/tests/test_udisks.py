@@ -65,3 +65,45 @@ def test_loop_blocked_without_test_flag(loop_card, monkeypatch):
     monkeypatch.delenv("BIGFOSTON_INSTALLER_TEST_LOOP")
     c = st.refresh(card)
     assert c is not None and blockers(c)          # sem a variável, um loop não é cartão
+
+
+def test_system_disk_through_lvm_luks(tmp_path, monkeypatch):
+    """Guards: security refusal: um FAT ao lado de "/" em LVM sobre LUKS continua sendo do sistema."""
+    from bigfoston_installer.platforms import linux_udisks as u
+
+    sys_root, proc = tmp_path / "sys", tmp_path / "proc"
+    blocks = sys_root / "class/block"
+    blocks.mkdir(parents=True)
+
+    def block(name, path, slaves=()):
+        node = sys_root / "devices" / path
+        node.mkdir(parents=True)
+        (blocks / name).symlink_to(node)
+        (node / "slaves").mkdir()
+        for s in slaves:
+            (node / "slaves" / s).touch()
+        return node
+
+    block("nvme0n1", "pci0/nvme0n1")
+    (block("nvme0n1p2", "pci0/nvme0n1/nvme0n1p2") / "partition").touch()
+    block("dm-0", "virtual/dm-0", ["nvme0n1p2"])                 # LUKS
+    block("dm-1", "virtual/dm-1", ["dm-0"])                      # LVM com "/"
+    usb = sys_root / "devices/usb1/1-2"
+    scsi = usb / "1-2:1.0/host6/target6:0:0/6:0:0:0"
+    scsi.mkdir(parents=True)
+    (usb / "idVendor").write_text("045e\n")
+    (usb / "idProduct").write_text("ffff\n")
+    (block("sdx", "usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdx") / "device").symlink_to(scsi)
+    (block("sdx1", "usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdx/sdx1") / "partition").touch()
+    (proc / "self").mkdir(parents=True)
+    (proc / "self/mountinfo").write_text(
+        "22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/dm-1 rw\n"
+        "40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
+    (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n")
+    monkeypatch.setattr(u, "SYS", str(sys_root))
+    monkeypatch.setattr(u, "PROC", str(proc))
+
+    assert u._system_disks() == {"nvme0n1"}
+    assert u._disks_under("sdx1") == {"sdx"}
+    assert u._usb_id("sdx") == "045e:ffff"
+    assert u._usb_id("nvme0n1") == ""

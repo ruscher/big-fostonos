@@ -34,14 +34,17 @@ recusa links simbólicos, `..`, arquivos extras, tamanhos acima do que o agente 
 
 | Bloqueia | Por quê |
 |---|---|
-| disco com `/`, `/boot`, `/home`, `/usr`, `/var`... | é o sistema do computador |
-| disco fixo (não removível, nem USB/SD) | não é um cartão |
+| disco com `/`, `/boot`, `/home`, `/usr`, `/var`... ou swap, também por trás de LVM, RAID e LUKS (`slaves` no sysfs) | é o sistema do computador |
+| disco sem mídia removível (`MediaRemovable` do UDisks), salvo SD interno e o Windows CE pelo cabo | HD e SSD externos USB são fixos, embora o UDisks os marque `Removable` |
 | não FAT | o CE do FOSTON só lê FAT |
 | acima de 32 GB | SDXC/exFAT nunca testados; testados: SD 2 GB e SanDisk SDHC 32 GB (`docs/sd-controller.md`) |
 | somente leitura | trava do cartão / leitor |
 
-O FOSTON pelo próprio cabo (USB `045e`) é marcado: a interface avisa que arquivos grandes
-por esse caminho não são confiáveis. A identidade (série/modelo do leitor, UUID do FAT e
+Um aparelho Windows CE pelo próprio cabo (USB `045e:ffff`) é marcado: a interface avisa que
+arquivos grandes por esse caminho não são confiáveis. O par `045e:ffff` é o armazenamento USB
+do Windows CE da Microsoft, comum a qualquer aparelho CE: não identifica o FOSTON. O modelo só
+é confirmado pelo agente (BFP `info` e `cpu`), e outro aparelho Microsoft (`045e:*`) não ganha
+a exceção de disco fixo. A identidade (série/modelo do leitor, UUID do FAT e
 tamanho) é conferida de novo antes de gravar e depois de cada remontagem.
 
 ## Preparo do cartão (`install.Installer`)
