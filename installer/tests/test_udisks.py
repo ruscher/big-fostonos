@@ -105,13 +105,13 @@ def test_system_disk_through_lvm_luks(tmp_path, monkeypatch):
         "22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/dm-1 rw\n"
         "23 22 8:65 / /boot rw,relatime shared:2 - ext4 /dev/root rw\n"
         "24 22 0:31 / /var rw,relatime shared:3 - btrfs /dev/dm-1 rw\n"
+        "30 22 0:40 / /mnt rw,relatime shared:4 - btrfs /dev/sdw rw\n"
+        "31 30 0:41 / /mnt/swap\\040area rw,relatime shared:5 - btrfs /dev/sdz rw\n"
         "40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
-    swapfile = tmp_path / "swapfile"                     # num disco só de swap
-    swapfile.touch()
-    dev = swapfile.stat().st_dev
-    block("sdz", "pci2/sdz")
-    (sys_root / f"dev/block/{os.major(dev)}:{os.minor(dev)}").symlink_to(sys_root / "devices/pci2/sdz")
-    (proc / "swaps").write_text(f"Filename\tType\tSize\tUsed\tPriority\n{swapfile}\tfile\t1024\t0\t-2\n")
+    block("sdz", "pci2/sdz")                   # disco com um arquivo de swap num btrfs (número anônimo)
+    block("sdw", "pci3/sdw")                   # outro btrfs, montado mais acima
+    (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n"
+                                "/mnt/swap\\040area/swapfile\tfile\t1024\t0\t-2\n")
     monkeypatch.setattr(u, "SYS", str(sys_root))
     monkeypatch.setattr(u, "PROC", str(proc))
 

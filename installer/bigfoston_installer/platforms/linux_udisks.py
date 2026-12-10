@@ -6,6 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import os
+import re
 
 import gi
 
@@ -51,26 +52,30 @@ def _disks_under(name: str) -> set[str]:
     return set().union(*(_disks_under(s) for s in slaves))
 
 
+def _unescape(path: str) -> str:
+    """Caminho de /proc/self/mountinfo ou /proc/swaps: espaço, tab, quebra e barra vêm em octal (\\040)."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), path)
+
+
 def _system_disks() -> set[str]:
-    """Discos físicos por trás das montagens do sistema e do swap."""
-    sources = []                     # (maj:min, origem)
+    """Discos físicos por trás das montagens do sistema e do swap (partição ou arquivo)."""
+    mounts = []                      # (ponto de montagem, maj:min, origem)
     with open(f"{PROC}/self/mountinfo", encoding="utf-8") as f:
         for line in f:
             fields, _, tail = line.partition(" - ")
             fields = fields.split()
-            if fields[4] in SYSTEM_MOUNTS:
-                sources.append((fields[2], tail.split()[1]))
+            mounts.append((_unescape(fields[4]), fields[2], _unescape(tail.split()[1])))
+    sources = [(dev_number, src) for mount_point, dev_number, src in mounts if mount_point in SYSTEM_MOUNTS]
     with open(f"{PROC}/swaps", encoding="utf-8") as f:
         for line in f.readlines()[1:]:
-            src = line.split()[0]
+            src = _unescape(line.split()[0])
             if src.startswith("/dev/"):
                 sources.append(("", src))
                 continue
-            try:
-                st = os.stat(src)
-            except FileNotFoundError:        # arquivo de swap apagado: fica listado até o swapoff
-                continue
-            sources.append((f"{os.major(st.st_dev)}:{os.minor(st.st_dev)}", src))
+            # arquivo de swap: o disco é o da montagem mais funda que o contém
+            holders = [m for m in mounts if src == m[0] or src.startswith(m[0].rstrip("/") + "/")]
+            if holders:
+                sources.append(max(holders, key=lambda m: len(m[0]))[1:])
     disks = set()
     for dev_number, src in sources:
         # o número do dispositivo vale também para "/dev/root" (kernel sem initramfs); o btrfs
