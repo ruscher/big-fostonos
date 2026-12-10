@@ -336,6 +336,43 @@ static DWORD file_size(const WCHAR *path)
     return size == 0xFFFFFFFFu ? 0 : size;
 }
 
+/* The FS-707DC identity the memory map above was measured on; the installer's devices.json
+ * lists the same values. The same Windows CE image on another SoC would take the jump through
+ * foreign addresses, so every Linux start and the Dual Boot install refuse anything else. */
+#define BOARD_MAIN_ID 0x410FB764u     /* ARM1176JZ-S r0p4 (CP15 c0) */
+
+int bf_board_check(char *err, size_t err_len)
+{
+    SetKMode_t setk = (SetKMode_t)GetProcAddressW(LoadLibraryW(L"coredll.dll"), L"SetKMode");
+    WCHAR text[64];
+    DWORD id;
+    BOOL previous;
+    if (!setk) {
+        BERR(L"SetKMode indisponível: não dá para ler o processador");
+        return 0;
+    }
+    previous = setk(TRUE);
+    __asm__ __volatile__("mrc p15, 0, %0, c0, c0, 0" : "=r"(id));
+    setk(previous);
+    if (id != BOARD_MAIN_ID) {
+        BERR(L"processador main_id=0x%08lx, o do FS-707DC é 0x%08lx", id, (DWORD)BOARD_MAIN_ID);
+        return 0;
+    }
+    text[0] = 0;
+    SystemParametersInfoW(257 /* SPI_GETPLATFORMTYPE */, sizeof(text), text, 0);
+    if (wcscmp(text, L"APOLLO")) {
+        BERR(L"plataforma '%ls', a do FS-707DC é APOLLO", text);
+        return 0;
+    }
+    text[0] = 0;
+    SystemParametersInfoW(258 /* SPI_GETOEMINFO */, sizeof(text), text, 0);
+    if (wcsncmp(text, L"MTK", 3)) {
+        BERR(L"OEM '%ls', o do FS-707DC é MTK", text);
+        return 0;
+    }
+    return 1;
+}
+
 int bf_boot(const bf_boot_args *args, char *err, size_t err_len)
 {
     SetKMode_t setk = (SetKMode_t)GetProcAddressW(LoadLibraryW(L"coredll.dll"), L"SetKMode");
@@ -350,6 +387,8 @@ int bf_boot(const bf_boot_args *args, char *err, size_t err_len)
         BERR(L"SetKMode unavailable");
         return 0;
     }
+    if (!bf_board_check(err, err_len))
+        return 0;
     /* pages for the files + lists + stub; extra because pages below BOOT_SAFE_MIN are skipped */
     need = (file_size(args->kernel) + file_size(args->dtb) + file_size(args->initrd)) / PAGE + 64;
     if (!pool_create(&pool, need + need / 2 + 2048, setk, err, err_len))

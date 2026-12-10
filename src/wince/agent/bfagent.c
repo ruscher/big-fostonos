@@ -32,8 +32,8 @@
 #include "sha256.h"
 #include "ui.h"
 
-#define AGENT_VERSION "bfagent 0.8.0"
-#define AGENT_VERSION_W L"bfagent 0.8.0"
+#define AGENT_VERSION "bfagent 0.8.1"
+#define AGENT_VERSION_W L"bfagent 0.8.1"
 #define AGENT_CLASS L"BigFostonAgent"
 #define WM_APP_REDRAW (WM_APP + 1)
 #define WM_APP_COUNT  (WM_APP + 2)     /* wParam 1: a contagem começou (anima a barra), 0: acabou */
@@ -2264,11 +2264,21 @@ static int copy_verified(const WCHAR *src, const WCHAR *dst)
     return MoveFileW(tmp, dst);
 }
 
+/* bf_board_check na partida: noutra placa o agente só faz diagnóstico */
+static int g_board_ok;
+static WCHAR g_board_why[240];
+
 static DWORD WINAPI install_thread(LPVOID unused)
 {
     WCHAR self[MAX_PATH], v[MAX_PATH];
     static const BYTE dep[4] = { 0x14, 0x00, 0x32, 0x00 };   /* depois do device.exe (20) e do menu (50) */
     FILE *f;
+    if (!g_board_ok) {
+        FAIL(L"Aparelho não suportado: %ls.", g_board_why);
+        show_result(L"Aparelho não suportado",
+                    L"Este aparelho não é um FOSTON FS-707DC: o agente só faz diagnóstico nele. Nada foi gravado.");
+        return 0;
+    }
     InterlockedExchange(&g_busy, 1);
     set_status(L"Guardando os valores originais...");
     save_originals();
@@ -2395,6 +2405,13 @@ static void detect_setup(void)
     int from_flash = !_wcsnicmp(g_origin_dir, AUTOBOOT_DIR, wcslen(AUTOBOOT_DIR));
     int installed = dual_boot_installed();
     WCHAR v[MAX_PATH];
+    char why[240];
+    g_board_ok = bf_board_check(why, sizeof(why));
+    if (!g_board_ok) {
+        MultiByteToWideChar(CP_UTF8, 0, why, -1, g_board_why, 239);
+        g_board_why[239] = 0;
+        log_line("aparelho nao suportado: %ls", g_board_why);
+    }
     reg_get_sz(HKEY_LOCAL_MACHINE, L"init", L"Launch90", v, MAX_PATH);
     InterlockedExchange(&g_can_restore, installed || from_flash || is_our_agent(v) || file_exists(FLASH_AGENT));
     if (from_flash || installed)
@@ -2406,6 +2423,8 @@ static void detect_setup(void)
         STATUS(L"Dual Boot não instalado: toque em Instalar o Dual Boot para gravar o BigFoston OS.");
     else if (g_setup == UI_SETUP_NOFILES)
         WARN(L"O cartão não tem o BigFoston OS: prepare-o com o BigFoston OS Installer no computador.");
+    if (!g_board_ok)
+        WARN(L"Aparelho não suportado (%ls): só diagnóstico, sem Dual Boot nem BigFoston OS.", g_board_why);
 }
 
 static void paint(HDC dc, const RECT *clip)

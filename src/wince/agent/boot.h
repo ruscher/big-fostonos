@@ -22,6 +22,8 @@ extern uint8_t *bf_stage_data[BF_STAGES];
 extern DWORD bf_stage_len[BF_STAGES];
 
 /* Returns 0 with err filled on failure; on success it never returns (unless dry_run). */
+/* 1 on the FS-707DC (CPU, platform, OEM); 0 with the reason in err (UTF-8) elsewhere */
+int bf_board_check(char *err, size_t err_len);
 int bf_boot(const bf_boot_args *args, char *err, size_t err_len);
 
 #endif
