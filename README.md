@@ -84,8 +84,8 @@ Baixe o `BigFoston-OS-FS707DC-<versão>.zip` em
 |:-:|:-:|:-:|:-:|
 | ![](docs/images/instalador/01-inicio.png) | ![](docs/images/instalador/04-versao.png) | ![](docs/images/instalador/06-cartao.png) | ![](docs/images/instalador/08-resumo.png) |
 
-O instalador confere o SHA-256 de cada arquivo do pacote, só oferece volumes removíveis em
-FAT, faz backup, grava numa **transação** (relendo cada arquivo do próprio cartão antes de
+O instalador confere o SHA-256 de cada arquivo do pacote, só oferece cartões de memória em
+FAT (recusa o disco do sistema, mesmo em LVM, RAID ou LUKS, e HD ou SSD externo), faz backup, grava numa **transação** (relendo cada arquivo do próprio cartão antes de
 confirmar) e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-cartao.md)
 
 ### 2️⃣ No FOSTON: instalar o Dual Boot
@@ -101,7 +101,7 @@ confirmar) e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-pr
 
 ➜ [o que cada toque faz](docs/instalacao/04-instalar-no-foston.md)
 
-> 🧪 **Transparência:** o botão “Instalar o Dual Boot” (agente 0.8.0) é novo e ainda não rodou
+> 🧪 **Transparência:** o botão “Instalar o Dual Boot” (agente 0.8.1) é novo e ainda não rodou
 > no aparelho; ele junta peças já validadas no FOSTON real (atualização pelo cartão, início
 > automático, tela Dual Boot). O caminho validado no aparelho é a
 > [instalação pelo cabo USB](docs/instalacao/08-instalacao-avancada-usb.md).
@@ -120,8 +120,9 @@ Desligue e ligue: a tela **Dual Boot** conta 12 s e inicia o BigFoston OS. Toque
 | Aparelho | Estado |
 |---|---|
 | **FOSTON FS-707DC** (MT3351, Windows CE 5.0 build 1400, `APOLLO`/`MTK`, 7" 800×480) | ✅ compatível, testado em hardware real |
-| Outros modelos FOSTON e outros navegadores com MT3351 | ❓ não testados: o instalador recusa |
-| Navegadores com outro processador | ⛔ incompatíveis |
+| Outros modelos FOSTON e outros navegadores com MT3351 | ❓ não testados: com o mesmo chip e o mesmo Windows CE da MediaTek, o agente não os distingue do FS-707DC; não instale |
+| Navegador 4,3" SiRF Atlas-IV (OEM `YFAtlas4`, plataforma `AT10X0A`) | ⛔ testado numa unidade: incompatível |
+| Navegadores com outro processador | ⛔ incompatíveis: o agente recusa o Dual Boot e o Linux e fica só no diagnóstico |
 
 ➜ [como conferir o seu e o hardware em detalhe](docs/instalacao/01-modelos-compativeis.md)
 

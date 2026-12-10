@@ -7,7 +7,7 @@
 | Aparelho | Estado | O que foi conferido |
 |---|:-:|---|
 | <img src="../art/foston-fs707dc-produto.png" width="90"><br>**FOSTON FS-707DC** | ✅ **Compatível e testado em hardware real** | boot, tela, toque, som, SD, USB, GPS, Bluetooth, TV, FM, bateria, Dual Boot e atualização pelo cartão; a instalação **pelo toque** (agente 0.8.0) é nova e ainda não rodou no aparelho ([ver nota](04-instalar-no-foston.md#-estado-de-teste)) |
-| Outros modelos FOSTON | ❓ não testado | o instalador recusa: o pacote só aceita `foston-fs707dc` |
+| Outros modelos FOSTON | ❓ não testado | o pacote é feito só para o `foston-fs707dc`; com outro processador o agente recusa, com o mesmo MT3351 e o mesmo Windows CE ele não distingue |
 | Outros navegadores 7" com Windows CE e MediaTek MT3351 | ❓ não testado | o kernel, o DTB e o agente foram feitos para esta placa; endereços e pinos mudam entre fabricantes. Com o mesmo chip e o mesmo Windows CE da MediaTek, o agente não os distingue do FS-707DC: não instale sem antes conferir a placa |
 | Navegador 4,3" SiRF Atlas-IV (OEM `YFAtlas4`, plataforma `AT10X0A`) | ⛔ **testado: incompatível** | lido pelo agente numa unidade: SiRF AT550 (ARM1136JF-S), Windows CE 6.0, ~56 MB de RAM, tela 480×272. No USB é `045e:ffff` "SiRF GPS HH", o mesmo par do FS-707DC: por isso o par USB não identifica o modelo |
 | Navegadores com outro processador (SiRF Atlas, Samsung S3C e outros) | ⛔ incompatível | outra arquitetura de placa: o kernel não inicia. Desde o agente 0.8.1, ele mesmo recusa o Dual Boot e o início do Linux fora do FS-707DC e fica só no diagnóstico |
