@@ -4,7 +4,7 @@
 installer/
   bigfoston_installer/
     core/          sem interface, sem plataforma
-      manifest.py    manifesto da versão (format 1) e lista de aparelhos (data/devices.json)
+      manifest.py    manifesto da versão (format 1) e lista de aparelhos (data/devices.json, format 2)
       package.py     abrir pasta/.zip de versão com lista fechada de nomes; SHA-256 por streaming
       storage.py     Card, regras de segurança (blockers/warnings), interface Storage
       install.py     preparo transacional do cartão, estado do cartão, conferência
@@ -46,6 +46,24 @@ do Windows CE da Microsoft, comum a qualquer aparelho CE: não identifica o FOST
 é confirmado pelo agente (BFP `info` e `cpu`), e outro aparelho Microsoft (`045e:*`) não ganha
 a exceção de disco fixo. A identidade (série/modelo do leitor, UUID do FAT e
 tamanho) é conferida de novo antes de gravar e depois de cada remontagem.
+
+## Lista de aparelhos (`data/devices.json`, format 2)
+
+Cada aparelho tem `id`, `name`, `state`, `cpu`, `os`, `screen`, `notes` e `match`. O `match`
+aceita `os`, `oem`, `platform`, `screen` (do `info` do agente) e `main_id` (do `cpu`); o
+aparelho é reconhecido quando todos começam com o valor da lista.
+
+| `state` | Significa | Instala |
+|---|---|:-:|
+| `verified` | instalação, partida e volta ao Windows CE testadas numa unidade real | sim |
+| `partially_verified` | partida, tela, toque e cartão testados; o resto não | sim |
+| `experimental` | partes funcionam em teste, sem garantia | não |
+| `unknown` | nunca testado | não |
+| `unsupported` | testado e incompatível | não |
+
+Um aparelho que instala precisa de `main_id`: o mesmo Windows CE com outro processador não
+é o mesmo aparelho. O carregador recusa formato, estado, chave de `match` ou `id` repetido
+que não conheça (`parse_devices`).
 
 ## Preparo do cartão (`install.Installer`)
 

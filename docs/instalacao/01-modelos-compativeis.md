@@ -27,12 +27,12 @@ No FOSTON: **Ajustes → seta para a direita → Sistema de Informação**. O qu
 | Processador | **MediaTek MT3351** (ARM1176JZ-S, ARMv6, sem VFP) | registrador CP15 `main_id=0x410fb764` |
 | Memória | 128 MB de RAM (o CE relata ~118 MB) | tabela de páginas do CE |
 | Tela | **7" 800×480**, toque resistivo de 1 ponto | métricas do sistema |
-| USB no PC | `045e:ffff` (pendrive) ou `045e:00ce` (porta serial) | `lsusb` no computador |
+| USB no PC | `045e:ffff` (pendrive) ou `045e:00ce` (porta serial); são os números do Windows CE da Microsoft, iguais em qualquer aparelho CE, e não identificam o modelo | `lsusb` no computador |
 | Navegador de fábrica | iGO 8 | arquivos do cartão |
 | Bootloader | EBoot `JWD B.13D.000000.101025.V2.0.6` | argumentos de boot em RAM |
 
-Se você já instalou o agente, ele mesmo confirma: o instalador compara o que o agente lê
-(`os`, `oem`, `platform`, `screen`) com a lista em
+Com o agente rodando, ele confirma o modelo: `os`, `oem`, `platform` e `screen` do comando
+`info` e o processador (`main_id` do comando `cpu`) precisam todos bater com a lista em
 [`installer/bigfoston_installer/data/devices.json`](../../installer/bigfoston_installer/data/devices.json).
 
 ## Hardware do FS-707DC e o que o BigFoston OS usa

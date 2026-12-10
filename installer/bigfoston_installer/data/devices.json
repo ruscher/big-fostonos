@@ -1,10 +1,10 @@
 {
-  "format": 1,
+  "format": 2,
   "devices": [
     {
       "id": "foston-fs707dc",
       "name": "FOSTON FS-707DC",
-      "state": "tested",
+      "state": "verified",
       "cpu": "MediaTek MT3351 (ARM1176, ARMv6, sem VFP)",
       "os": "Windows CE 5.0 build 1400, plataforma APOLLO, OEM MTK",
       "screen": "7\" 800×480, toque resistivo de um ponto",
@@ -13,7 +13,8 @@
         "os": "Windows CE 5.0 build 1400",
         "oem": "MTK",
         "platform": "APOLLO",
-        "screen": "800x480"
+        "screen": "800x480",
+        "main_id": "0x410fb764"
       }
     }
   ]

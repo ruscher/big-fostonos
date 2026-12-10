@@ -12,7 +12,7 @@ import pytest
 from conftest import write_release
 
 from bigfoston_installer.core import install as inst
-from bigfoston_installer.core.manifest import ManifestError, identify, load_devices, parse_manifest
+from bigfoston_installer.core.manifest import ManifestError, identify, load_devices, parse_devices, parse_manifest
 from bigfoston_installer.core.package import open_package
 from bigfoston_installer.core.storage import (BLOCK_BIG, BLOCK_FIXED, BLOCK_FS, BLOCK_RO, BLOCK_SYSTEM, Card,
                                               Storage, StorageError, blockers)
@@ -131,12 +131,38 @@ def test_not_a_package(tmp_path):
 
 # ------------------------------------------------------------------ compatibilidade
 
-def test_devices_and_identify():
-    devs = load_devices()
-    assert devs[0].id == "foston-fs707dc" and devs[0].installable
-    info = {"os": "Windows CE 5.0 build 1400 ", "oem": "MTK", "platform": "APOLLO", "screen": "800x480 16 bpp"}
-    assert identify(info).id == "foston-fs707dc"
-    assert identify(dict(info, platform="OUTRA")) is None
+FS707DC_INFO = {"os": "Windows CE 5.0 build 1400 ", "oem": "MTK", "platform": "APOLLO",
+                "screen": "800x480 16 bpp", "main_id": "0x410fb764"}       # docs/01-hardware.md
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({}, "foston-fs707dc"),
+    ({"platform": "OUTRA"}, None),
+    ({"main_id": "0x41129200"}, None),                                   # mesmo CE, outro processador
+    ({"main_id": ""}, None),                                             # agente sem o "cpu"
+])
+def test_identify(change, expected):
+    """Guards: security refusal: o build do Windows CE sozinho não identifica o aparelho."""
+    found = identify(dict(FS707DC_INFO, **change))
+    assert (found.id if found else None) == expected
+    assert load_devices()[0].installable
+
+
+GOOD = {"id": "x", "name": "X", "state": "experimental", "cpu": "c", "os": "o", "screen": "s"}
+
+
+@pytest.mark.parametrize(("text", "msg"), [
+    ("{", "ilegível"),
+    ('{"format": 1, "devices": []}', "esperado"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, name="")]}), "'name'"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, state="tested")]}), "estado"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, match={"serial": "1"})]}), "match"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, state="verified", match={"oem": "MTK"})]}), "main_id"),
+    (json.dumps({"format": 2, "devices": [GOOD, GOOD]}), "repetido"),
+])
+def test_devices_refused(text, msg):
+    with pytest.raises(ManifestError, match=msg):
+        parse_devices(text)
 
 
 # ------------------------------------------------------------------ regras do cartão
