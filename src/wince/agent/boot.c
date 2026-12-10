@@ -343,21 +343,12 @@ static DWORD file_size(const WCHAR *path)
 
 int bf_board_check(char *err, size_t err_len)
 {
-    SetKMode_t setk = (SetKMode_t)GetProcAddressW(LoadLibraryW(L"coredll.dll"), L"SetKMode");
+    SetKMode_t setk;
     WCHAR text[64];
     DWORD id;
     BOOL previous;
-    if (!setk) {
-        BERR(L"SetKMode indisponível: não dá para ler o processador");
-        return 0;
-    }
-    previous = setk(TRUE);
-    __asm__ __volatile__("mrc p15, 0, %0, c0, c0, 0" : "=r"(id));
-    setk(previous);
-    if (id != BOARD_MAIN_ID) {
-        BERR(L"processador main_id=0x%08lx, o do FS-707DC é 0x%08lx", id, (DWORD)BOARD_MAIN_ID);
-        return 0;
-    }
+    /* the strings first: CP15 is read only where SetKMode is known to grant it, since on another
+     * board's CE an mrc from a thread SetKMode did not elevate kills the agent (undefined instruction) */
     text[0] = 0;
     SystemParametersInfoW(257 /* SPI_GETPLATFORMTYPE */, sizeof(text), text, 0);
     if (wcscmp(text, L"APOLLO")) {
@@ -368,6 +359,18 @@ int bf_board_check(char *err, size_t err_len)
     SystemParametersInfoW(258 /* SPI_GETOEMINFO */, sizeof(text), text, 0);
     if (wcsncmp(text, L"MTK", 3)) {
         BERR(L"OEM '%ls', o do FS-707DC é MTK", text);
+        return 0;
+    }
+    setk = (SetKMode_t)GetProcAddressW(LoadLibraryW(L"coredll.dll"), L"SetKMode");
+    if (!setk) {
+        BERR(L"SetKMode indisponível: não dá para ler o processador");
+        return 0;
+    }
+    previous = setk(TRUE);
+    __asm__ __volatile__("mrc p15, 0, %0, c0, c0, 0" : "=r"(id));
+    setk(previous);
+    if (id != BOARD_MAIN_ID) {
+        BERR(L"processador main_id=0x%08lx, o do FS-707DC é 0x%08lx", id, (DWORD)BOARD_MAIN_ID);
         return 0;
     }
     return 1;

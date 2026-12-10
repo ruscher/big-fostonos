@@ -459,7 +459,7 @@ draw:
             int x;
             u16 *row;
             int y, r = 6;
-            for (y = PROG_Y + 34; y < PROG_Y + 46; y++) {
+            for (y = PROG_Y + 34; y < PROG_Y + 46 && y < H; y++) {
                 row = px + y * stride;
                 for (x = MARGIN; x < MARGIN + fill; x++) {
                     int a = rr_cov(x, y, MARGIN, PROG_Y + 34, MARGIN + (fill < 12 ? 12 : fill), PROG_Y + 46, r);
