@@ -16,6 +16,21 @@
         "screen": "800x480",
         "main_id": "0x410fb764"
       }
+    },
+    {
+      "id": "yfatlas4-at10x0a",
+      "name": "Navegador 4,3\" SiRF Atlas-IV (OEM YFAtlas4)",
+      "state": "unsupported",
+      "cpu": "SiRF AT550 (ARM1136JF-S, ARMv6), lido pela HAL do aparelho",
+      "os": "Windows CE 6.0, plataforma AT10X0A, OEM YFAtlas4",
+      "screen": "4,3\" 480×272",
+      "notes": "Testado numa unidade pelo agente: outro SoC, outra memória (~56 MB) e outra tela. O kernel, o DTB e o carregador do BigFoston OS são do MediaTek MT3351; o agente só faz diagnóstico nele. Pelo USB aparece como 045e:ffff \"SiRF GPS HH\".",
+      "match": {
+        "os": "Windows CE 6.0",
+        "oem": "YFAtlas4",
+        "platform": "AT10X0A",
+        "screen": "480x272"
+      }
     }
   ]
 }

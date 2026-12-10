@@ -140,12 +140,14 @@ FS707DC_INFO = {"os": "Windows CE 5.0 build 1400 ", "oem": "MTK", "platform": "A
     ({"platform": "OUTRA"}, None),
     ({"main_id": "0x41129200"}, None),                                   # mesmo CE, outro processador
     ({"main_id": ""}, None),                                             # agente sem o "cpu"
+    ({"os": "Windows CE 6.0 build 0 ", "oem": "YFAtlas4", "platform": "AT10X0A",  # unidade SiRF
+      "screen": "480x272 16 bpp", "main_id": ""}, "yfatlas4-at10x0a"),
 ])
 def test_identify(change, expected):
     """Guards: security refusal: o build do Windows CE sozinho não identifica o aparelho."""
     found = identify(dict(FS707DC_INFO, **change))
     assert (found.id if found else None) == expected
-    assert load_devices()[0].installable
+    assert found is None or found.installable is (expected == "foston-fs707dc")
 
 
 GOOD = {"id": "x", "name": "X", "state": "experimental", "cpu": "c", "os": "o", "screen": "s"}

@@ -22,7 +22,7 @@ from ..core import install as inst
 from ..core.manifest import load_devices
 from ..core.package import open_package
 from ..core.storage import Storage, blockers, warnings
-from .common import STATE_TEXT, Page, _, human_size, label, picture, run_bg, status_icon
+from .common import STATE_TEXT, Page, _, data_path, human_size, label, picture, run_bg, status_icon
 
 GITHUB = "https://github.com/ruscher/big-fostonos"
 ISSUES = GITHUB + "/issues/new"
@@ -271,7 +271,10 @@ class InstallerWindow(Adw.ApplicationWindow):
                     (lambda: self.push(self.version_page())) if in_flow else None)
         for dev in load_devices():
             row = Gtk.Box(spacing=18)
-            pic = picture("foston-fs707dc.png", 150)
+            if os.path.isfile(data_path("images", f"{dev.id}.png")):
+                pic = picture(f"{dev.id}.png", 150)
+            else:
+                pic = Gtk.Image(icon_name="find-location-symbolic", pixel_size=96)
             pic.set_size_request(150, 150)
             pic.set_valign(Gtk.Align.CENTER)
             row.append(pic)
@@ -284,9 +287,11 @@ class InstallerWindow(Adw.ApplicationWindow):
             col.append(label(dev.notes, ("dim-label",)))
             row.append(col)
             page.add(row)
-            g = Adw.PreferencesGroup(title=_("Unidade de referência"))
-            for t, v in ((_("Processador"), dev.cpu), (_("Sistema original"), dev.os), (_("Tela"), dev.screen),
-                         (_("Cartão SD"), _("FAT32; testados no aparelho: 2 GB (SD) e 32 GB (SDHC)"))):
+            g = Adw.PreferencesGroup(title=_("Unidade testada"))
+            facts = [(_("Processador"), dev.cpu), (_("Sistema original"), dev.os), (_("Tela"), dev.screen)]
+            if dev.installable:
+                facts.append((_("Cartão SD"), _("FAT32; testados no aparelho: 2 GB (SD) e 32 GB (SDHC)")))
+            for t, v in facts:
                 r = Adw.ActionRow(title=t, subtitle=v)
                 r.set_subtitle_lines(0)
                 g.add(r)
