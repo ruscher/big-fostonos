@@ -144,6 +144,10 @@ static KernelIoControl_t p_KernelIoControl;
 static CeSetThreadPriority_t p_CeSetThreadPriority;
 static SystemIdleTimerReset_t p_idle_reset;
 
+/* bf_board_check na partida: noutra placa o agente só faz diagnóstico */
+static int g_board_ok;
+static WCHAR g_board_why[240];
+
 static FARPROC core_proc(const WCHAR *name)
 {
     if (!g_coredll)
@@ -543,6 +547,10 @@ static void cmd_regset(const bfp_msg *req)
     }
     if (_wcsicmp(name, L"Launch90") && _wcsicmp(name, L"Depend90")) {
         respond_error(req, BFP_E_DENIED, 0, "only HKLM\\init Launch90/Depend90 may be written");
+        return;
+    }
+    if (op != 4 && !g_board_ok) {               /* deleting the autostart stays allowed */
+        respond_error(req, BFP_E_DENIED, 0, "unsupported board: the autostart may only be removed");
         return;
     }
     if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, L"init", 0, NULL, 0, 0, NULL, &key, &disp) != ERROR_SUCCESS) {
@@ -2044,7 +2052,7 @@ static void autoboot_start(void)
     FILE *f;
     int delay = 5;
     HANDLE t;
-    if (_wcsnicmp(g_origin_dir, AUTOBOOT_DIR, wcslen(AUTOBOOT_DIR)) || GetTickCount() > 180000)
+    if (!g_board_ok || _wcsnicmp(g_origin_dir, AUTOBOOT_DIR, wcslen(AUTOBOOT_DIR)) || GetTickCount() > 180000)
         return;
     /* an update on the card is applied even when the installed set is incomplete (it may be
      * an interrupted update, which carries on from where it stopped) */
@@ -2274,10 +2282,6 @@ static int copy_verified(const WCHAR *src, const WCHAR *dst)
     }
     return MoveFileW(tmp, dst);
 }
-
-/* bf_board_check na partida: noutra placa o agente só faz diagnóstico */
-static int g_board_ok;
-static WCHAR g_board_why[240];
 
 static DWORD WINAPI install_thread(LPVOID unused)
 {
