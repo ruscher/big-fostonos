@@ -71,7 +71,7 @@ GPS: **Ajustes → Caminho da navegação → o caminho que você anotou no pass
 | Preparação do cartão pelo instalador | ✅ 35 testes automáticos (núcleo, cartão que corrompe, cancelamento, interface inteira num display virtual); os 2 de integração com o UDisks2 real (disco FAT32 de loop) pedem a senha do polkit e passaram em 25/11/2026 |
 | Gravar a memória interna a partir do cartão (`apply_sd_update`) | ✅ o mesmo código das atualizações desde o agente 0.6.0 (0.5.0, 0.5.1 e as 0.6.x aplicadas assim no aparelho) |
 | Início automático (`Launch90`/`Depend90`, `autoboot.conf`) e tela Dual Boot | ✅ em uso diário desde o agente 0.7.0 |
-| **O botão “Instalar o Dual Boot” (agente 0.8.0) como um todo** | ⚠️ **novo: ainda não rodou no aparelho**. Ele junta as peças acima, que já funcionam, mas a sequência completa pelo toque não foi executada no FOSTON real |
+| **O botão “Instalar o Dual Boot” (agente 0.8.1) como um todo** | ⚠️ **novo: ainda não rodou no aparelho**. Ele junta as peças acima, que já funcionam, mas a sequência completa pelo toque não foi executada no FOSTON real |
 
 Se a instalação pelo toque não terminar, a tela mostra o motivo e o registro; o Windows CE
 segue intacto. O caminho já validado no aparelho é a

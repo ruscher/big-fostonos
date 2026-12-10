@@ -85,8 +85,9 @@ Baixe o `BigFoston-OS-FS707DC-<versão>.zip` em
 | ![](docs/images/instalador/01-inicio.png) | ![](docs/images/instalador/04-versao.png) | ![](docs/images/instalador/06-cartao.png) | ![](docs/images/instalador/08-resumo.png) |
 
 O instalador confere o SHA-256 de cada arquivo do pacote, só oferece cartões de memória em
-FAT (recusa o disco do sistema, mesmo em LVM, RAID ou LUKS, e HD ou SSD externo), faz backup, grava numa **transação** (relendo cada arquivo do próprio cartão antes de
-confirmar) e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-cartao.md)
+FAT (recusa o disco do sistema, mesmo em LVM, RAID ou LUKS, e HD ou SSD externo), faz
+backup, grava numa **transação** (relendo cada arquivo do próprio cartão antes de confirmar)
+e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-cartao.md)
 
 ### 2️⃣ No FOSTON: instalar o Dual Boot
 

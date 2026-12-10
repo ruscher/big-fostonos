@@ -52,8 +52,8 @@ embaixo, com o motivo:
 
 | Bloqueado quando | Por quê |
 |---|---|
-| o disco tem `/`, `/boot`, `/home`, `/usr`, `/var`… | é o sistema do seu computador |
-| é um disco fixo (não removível, não USB/SD) | não é um cartão |
+| o disco tem `/`, `/boot`, `/home`, `/usr`, `/var`… ou o swap, também por trás de LVM, RAID ou LUKS | é o sistema do seu computador |
+| é um disco fixo: HD ou SSD, interno ou externo USB (só passam leitor de cartões, SD interno e o aparelho pelo cabo) | não é um cartão |
 | não está em FAT | o Windows CE do FOSTON só lê FAT |
 | tem mais de 32 GB | SDXC/exFAT nunca foram testados no FOSTON |
 | está protegido contra gravação | trava do cartão ou do leitor |
