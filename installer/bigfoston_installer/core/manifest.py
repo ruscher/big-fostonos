@@ -161,6 +161,8 @@ def _device(d) -> Device:
     for k in TEXT_FIELDS:
         if not isinstance(d.get(k), str) or not d[k].strip():
             raise ManifestError(f"devices.json: {d.get('id', '?')}: campo {k!r} ausente ou vazio")
+    if not isinstance(d.get("notes", ""), str):
+        raise ManifestError(f"devices.json: {d['id']}: \"notes\" é texto")
     if d.get("state") not in STATES:
         raise ManifestError(f"devices.json: {d['id']}: estado desconhecido {d.get('state')!r}")
     match = d.get("match", {})

@@ -62,8 +62,8 @@ aparelho é reconhecido quando todos começam com o valor da lista.
 | `unsupported` | testado e incompatível | não |
 
 Um aparelho que instala precisa de `main_id`: o mesmo Windows CE com outro processador não
-é o mesmo aparelho. O carregador recusa formato, estado, chave de `match` ou `id` repetido
-que não conheça (`parse_devices`).
+é o mesmo aparelho. O carregador (`parse_devices`) recusa formato ou estado desconhecido,
+chave de `match` fora da lista, `id` repetido e campo de texto vazio ou de outro tipo.
 
 ## Preparo do cartão (`install.Installer`)
 
