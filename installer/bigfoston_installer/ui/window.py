@@ -14,7 +14,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from .. import __version__
 from ..core import backup as bk
@@ -22,7 +22,7 @@ from ..core import install as inst
 from ..core.manifest import load_devices
 from ..core.package import open_package
 from ..core.storage import Storage, blockers, warnings
-from .common import STATE_TEXT, Page, _, human_size, label, picture, run_bg, status_icon
+from .common import STATE_TEXT, Page, _, data_path, human_size, label, picture, run_bg, status_icon
 
 GITHUB = "https://github.com/ruscher/big-fostonos"
 ISSUES = GITHUB + "/issues/new"
@@ -78,7 +78,8 @@ GUIDE_INSTALL = (
 GUIDE_UPDATE = (
     (_("Retire o cartão e coloque no FOSTON"), _("Com o aparelho desligado."), None),
     (_("Ligue o FOSTON"), _("A tela Dual Boot mostra “Preparando o início do BigFoston...” enquanto grava a "
-                            "versão nova na memória interna. Não desligue nesse momento."), "dual-boot-atualizando.png"),
+                            "versão nova na memória interna. Não desligue nesse momento."),
+     "dual-boot-atualizando.png"),
     (_("Confira a versão"), _("Depois que o BigFoston OS iniciar, veja em Ajustes → Sistema. O resultado da "
                               "atualização também fica no cartão, em BigFoston/update.log (APLICADA ou "
                               "RECUSADA)."), None),
@@ -167,9 +168,11 @@ class InstallerWindow(Adw.ApplicationWindow):
             ("edit-undo-symbolic", _("Restaurar o FOSTON original"),
              _("Volte ao funcionamento original, temporária ou definitivamente."), self.start_restore),
             ("computer-symbolic", _("Compatibilidade"),
-             _("Veja os modelos suportados e como conferir o seu aparelho."), lambda: self.push(self.compat_page(False))),
+             _("Veja os modelos suportados e como conferir o seu aparelho."),
+             lambda: self.push(self.compat_page(False))),
             ("help-browser-symbolic", _("Guia do aparelho"),
-             _("Os passos no FOSTON, para consultar a qualquer momento."), lambda: self.push(self.guide_page(GUIDE_INSTALL, final=False))),
+             _("Os passos no FOSTON, para consultar a qualquer momento."),
+             lambda: self.push(self.guide_page(GUIDE_INSTALL, final=False))),
         )
         for icon, title, desc, cb in cards:
             b = Gtk.Button()
@@ -271,7 +274,10 @@ class InstallerWindow(Adw.ApplicationWindow):
                     (lambda: self.push(self.version_page())) if in_flow else None)
         for dev in load_devices():
             row = Gtk.Box(spacing=18)
-            pic = picture("foston-fs707dc.png", 150)
+            if os.path.isfile(data_path("images", f"{dev.id}.png")):
+                pic = picture(f"{dev.id}.png", 150)
+            else:
+                pic = Gtk.Image(icon_name="find-location-symbolic", pixel_size=96)
             pic.set_size_request(150, 150)
             pic.set_valign(Gtk.Align.CENTER)
             row.append(pic)
@@ -284,9 +290,11 @@ class InstallerWindow(Adw.ApplicationWindow):
             col.append(label(dev.notes, ("dim-label",)))
             row.append(col)
             page.add(row)
-            g = Adw.PreferencesGroup(title=_("Unidade de referência"))
-            for t, v in ((_("Processador"), dev.cpu), (_("Sistema original"), dev.os), (_("Tela"), dev.screen),
-                         (_("Cartão SD"), _("FAT32; testados no aparelho: 2 GB (SD) e 32 GB (SDHC)"))):
+            g = Adw.PreferencesGroup(title=_("Unidade testada"))
+            facts = [(_("Processador"), dev.cpu), (_("Sistema original"), dev.os), (_("Tela"), dev.screen)]
+            if dev.installable:
+                facts.append((_("Cartão SD"), _("FAT32; testados no aparelho: 2 GB (SD) e 32 GB (SDHC)")))
+            for t, v in facts:
                 r = Adw.ActionRow(title=t, subtitle=v)
                 r.set_subtitle_lines(0)
                 g.add(r)
@@ -347,10 +355,12 @@ class InstallerWindow(Adw.ApplicationWindow):
                 info.remove(x)
             rows.clear()
             dev = next((d for d in load_devices() if d.id == r.device), None)
+            channel = {"stable": _("Estável"), "beta": "Beta", "experimental": _("Experimental")}[r.channel]
             for t, v in ((_("Versão"), f"BigFoston OS {r.version}"), (_("Data"), r.date or "—"),
-                         (_("Canal"), {"stable": _("Estável"), "beta": "Beta", "experimental": _("Experimental")}[r.channel]),
+                         (_("Canal"), channel),
                          (_("Aparelho"), dev.name if dev else r.device), (_("Agente do Windows CE"), r.agent_version),
-                         (_("Tamanho"), human_size(r.total_size)), (_("Integridade"), _("SHA-256 de todos os arquivos conferido"))):
+                         (_("Tamanho"), human_size(r.total_size)),
+                         (_("Integridade"), _("SHA-256 de todos os arquivos conferido"))):
                 x = Adw.ActionRow(title=t, subtitle=v)
                 info.add(x)
                 rows.append(x)
@@ -433,8 +443,9 @@ class InstallerWindow(Adw.ApplicationWindow):
                                                    "copia para a memória interna, sem cabo."))
         first = None
         opts = (
-            ("media-flash-symbolic", _("Cartão SD no leitor do computador"), _("Recomendado. Com o FOSTON desligado, "
-             "tire o cartão e coloque-o no leitor de cartões do computador. Mais rápido, confiável e verificável."), True),
+            ("media-flash-symbolic", _("Cartão SD no leitor do computador"),
+             _("Recomendado. Com o FOSTON desligado, tire o cartão e coloque-o no leitor de cartões do computador. "
+               "Mais rápido, confiável e verificável."), True),
             ("drive-removable-media-symbolic", _("Cabo USB (MASS STORAGE)"), _("No FOSTON: Ajustes → seta para a "
              "direita → USB → MASS STORAGE, e ligue o cabo de dados. Funciona para conferir e para o agente, mas "
              "a cópia de arquivos grandes por esse caminho já falhou no aparelho: prefira o leitor."), True),
@@ -813,7 +824,8 @@ class InstallerWindow(Adw.ApplicationWindow):
         if s.backup_done:
             r = Adw.ActionRow(title=_("Backup"), subtitle=s.backup_done, activatable=True)
             r.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
-            r.connect("activated", lambda *_: Gtk.FileLauncher(file=Gio.File.new_for_path(s.backup_done)).launch(self, None, None, None))
+            r.connect("activated", lambda *_: Gtk.FileLauncher(file=Gio.File.new_for_path(s.backup_done))
+                      .launch(self, None, None, None))
             g.add(r)
         rep = Adw.ActionRow(title=_("Salvar relatório"), activatable=True)
         rep.add_suffix(Gtk.Image(icon_name="document-save-symbolic"))
@@ -859,7 +871,8 @@ class InstallerWindow(Adw.ApplicationWindow):
             prep = st["prepared"]
             rows = [(_("Versão preparada"), prep["version"] if prep else _("nenhuma")),
                     (_("Agente no cartão"), _("sim") if st["agent"] else _("não")),
-                    (_("Atualização pendente"), _("sim (o FOSTON aplica ao ligar)") if st["pending_update"] else _("não")),
+                    (_("Atualização pendente"),
+                     _("sim (o FOSTON aplica ao ligar)") if st["pending_update"] else _("não")),
                     (_("Último resultado no aparelho"), st["last_update"] or "—")]
             for t, v in rows:
                 r = Adw.ActionRow(title=t, subtitle=v)
@@ -930,8 +943,9 @@ class InstallerWindow(Adw.ApplicationWindow):
         def pick(cards):
             ok = [c for c in cards if not blockers(c) and c.has_bigfoston]
             if not ok:
-                self.error(_("Nenhum cartão com BigFoston"), _("Coloque no leitor o cartão do FOSTON (ele precisa ter a "
-                                                              "pasta BigFoston) e tente de novo."))
+                self.error(_("Nenhum cartão com BigFoston"),
+                           _("Coloque no leitor o cartão do FOSTON (ele precisa ter a pasta BigFoston) e tente "
+                             "de novo."))
                 return
             c = ok[0]
             d = Adw.AlertDialog(heading=_("Tirar o BigFoston OS de %s?") % f"{c.title} ({c.device})",

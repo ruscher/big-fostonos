@@ -6,13 +6,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import os
+import re
 
 import gi
 
 gi.require_version("Gio", "2.0")
-from gi.repository import Gio, GLib  # noqa: E402
+from gi.repository import Gio, GLib
 
-from ..core.storage import SYSTEM_MOUNTS, Card, Storage, StorageError  # noqa: E402
+from ..core.storage import SYSTEM_MOUNTS, Card, Storage, StorageError
 
 BUS = "org.freedesktop.UDisks2"
 ROOT = "/org/freedesktop/UDisks2"
@@ -20,6 +21,8 @@ I_BLOCK = "org.freedesktop.UDisks2.Block"
 I_FS = "org.freedesktop.UDisks2.Filesystem"
 I_DRIVE = "org.freedesktop.UDisks2.Drive"
 I_PART = "org.freedesktop.UDisks2.Partition"
+SYS = "/sys"                         # os testes trocam por uma árvore falsa
+PROC = "/proc"
 
 
 def _bytes(v) -> str:
@@ -29,24 +32,73 @@ def _bytes(v) -> str:
     return bytes(bytearray(v)).rstrip(b"\0").decode("utf-8", "replace") if v else ""
 
 
-def _usb_vendor(dev: str) -> str:
-    """idVendor do aparelho USB por trás de /dev/sdX (vazio se não for USB)."""
-    name = os.path.basename(dev).rstrip("0123456789")
-    if name.startswith("mmcblk"):
-        return ""
+def _disk_of(name: str) -> str:
+    """Disco inteiro de um dispositivo de bloco (sdc1 -> sdc); o próprio nome se já for disco."""
+    node = os.path.realpath(f"{SYS}/class/block/{name}")
+    if os.path.exists(os.path.join(node, "partition")):
+        return os.path.basename(os.path.dirname(node))
+    return name
+
+
+def _disks_under(name: str) -> set[str]:
+    """Discos físicos que sustentam `name`, atravessando partições, LVM, RAID e LUKS (slaves)."""
+    disk = _disk_of(name)
     try:
-        node = os.path.realpath(f"/sys/block/{name}/device")
+        slaves = os.listdir(f"{SYS}/class/block/{disk}/slaves")
     except OSError:
-        return ""
+        slaves = []
+    if not slaves:
+        return {disk}
+    return set().union(*(_disks_under(s) for s in slaves))
+
+
+def _unescape(path: str) -> str:
+    """Caminho de /proc/self/mountinfo ou /proc/swaps: espaço, tab, quebra e barra vêm em octal (\\040)."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), path)
+
+
+def _system_disks() -> set[str]:
+    """Discos físicos por trás das montagens do sistema e do swap (partição ou arquivo)."""
+    mounts = []                      # (ponto de montagem, maj:min, origem)
+    with open(f"{PROC}/self/mountinfo", encoding="utf-8", errors="surrogateescape") as f:
+        for line in f:
+            fields, _, tail = line.partition(" - ")
+            # só o espaço ASCII separa: split() sem argumento também corta no U+00A0 de um nome
+            fields = fields.split(" ")
+            mounts.append((_unescape(fields[4]), fields[2], _unescape(tail.split(" ")[1])))
+    sources = [(dev_number, src) for mount_point, dev_number, src in mounts if mount_point in SYSTEM_MOUNTS]
+    with open(f"{PROC}/swaps", encoding="utf-8", errors="surrogateescape") as f:
+        for line in f.readlines()[1:]:
+            src = _unescape(line.split(" ", 1)[0])
+            if src.startswith("/dev/"):
+                sources.append(("", src))
+                continue
+            # arquivo de swap: o disco é o da montagem mais funda que o contém
+            holders = [m for m in mounts if src == m[0] or src.startswith(m[0].rstrip("/") + "/")]
+            if holders:
+                sources.append(max(holders, key=lambda m: len(m[0]))[1:])
+    disks = set()
+    for dev_number, src in sources:
+        # o número do dispositivo vale também para "/dev/root" (kernel sem initramfs); o btrfs
+        # monta com um número anônimo, sem nó em /sys/dev/block, e aí vale o caminho da origem
+        node = f"{SYS}/dev/block/{dev_number}"
+        if dev_number and os.path.exists(node):
+            disks |= _disks_under(os.path.basename(os.path.realpath(node)))
+        elif src.startswith("/dev/"):
+            disks |= _disks_under(os.path.basename(os.path.realpath(src)))
+    return disks
+
+
+def _usb_id(disk: str) -> str:
+    """"idVendor:idProduct" do aparelho USB por trás do disco; vazio se não for USB."""
+    node = os.path.realpath(f"{SYS}/class/block/{disk}/device")
     while node != "/":
-        p = os.path.join(node, "idVendor")
-        if os.path.isfile(p):
-            try:
-                with open(p) as f:
-                    return f.read().strip()
-            except OSError:
-                return ""
-        node = os.path.dirname(node)
+        try:
+            with open(os.path.join(node, "idVendor"), encoding="ascii") as v, \
+                    open(os.path.join(node, "idProduct"), encoding="ascii") as p:
+                return f"{v.read().strip()}:{p.read().strip()}"
+        except FileNotFoundError:
+            node = os.path.dirname(node)
     return ""
 
 
@@ -70,14 +122,7 @@ class UDisksStorage(Storage):
         return r.unpack()[0]
 
     def _cards(self, objs: dict) -> list[Card]:
-        # discos que têm alguma partição montada num lugar do sistema
-        system_drives = set()
-        for path, ifs in objs.items():
-            fs, blk = ifs.get(I_FS), ifs.get(I_BLOCK)
-            if fs and blk:
-                mps = [_bytes(m) for m in fs.get("MountPoints", [])]
-                if any(m in SYSTEM_MOUNTS for m in mps):
-                    system_drives.add(blk.get("Drive", "/"))
+        system_disks = _system_disks()
         cards = []
         for path, ifs in objs.items():
             blk, fs = ifs.get(I_BLOCK), ifs.get(I_FS)
@@ -86,6 +131,8 @@ class UDisksStorage(Storage):
             drive_path = blk.get("Drive", "/")
             drive = objs.get(drive_path, {}).get(I_DRIVE, {})
             dev = _bytes(blk.get("PreferredDevice") or blk.get("Device"))
+            disks = _disks_under(os.path.basename(os.path.realpath(dev)))
+            usb_id = _usb_id(next(iter(disks))) if len(disks) == 1 else ""
             mps = [_bytes(m) for m in fs.get("MountPoints", [])]
             mp = mps[0] if mps else ""
             free = -1
@@ -100,9 +147,9 @@ class UDisksStorage(Storage):
                 fs_uuid=blk.get("IdUUID", ""), size=int(blk.get("Size", 0)),
                 drive_vendor=drive.get("Vendor", "").strip(), drive_model=drive.get("Model", "").strip(),
                 drive_serial=drive.get("Serial", "").strip(), connection=drive.get("ConnectionBus", ""),
-                removable=bool(drive.get("Removable") or drive.get("MediaRemovable")),
+                removable=bool(drive.get("MediaRemovable")),
                 read_only=bool(blk.get("ReadOnly")), mount_point=mp, free=free,
-                usb_vendor=_usb_vendor(dev), system_disk=drive_path in system_drives,
+                usb_id=usb_id, system_disk=bool(disks & system_disks),
                 has_bigfoston=bool(mp) and os.path.isdir(os.path.join(mp, "BigFoston")))
             card.extra["drive"] = drive_path
             # testes de integração: um disco de loop faz o papel do cartão, só com a variável

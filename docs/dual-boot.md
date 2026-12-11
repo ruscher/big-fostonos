@@ -28,6 +28,26 @@ O cartão tocado fica destacado enquanto o dedo está nele; soltar fora não faz
 |---|---|---|---|
 | ![](images/dual-boot/01-contagem.png) | ![](images/dual-boot/00-preparando.png) | ![](images/dual-boot/03-cancelado.png) | ![](images/dual-boot/06-sem-linux.png) |
 
+## Só no FS-707DC
+
+O carregador (`boot.c`) depende do mapa de memória medido no FS-707DC. Antes de instalar o
+Dual Boot, de ligar o início automático e de qualquer início do Linux (toque, contagem ou
+`bfagent.py boot`), o agente confere três valores com `bf_board_check`: o processador (CP15
+`main_id=0x410fb764`), a plataforma `APOLLO` e o OEM (que começa por `MTK`). Com outro
+processador, plataforma ou OEM, o cartão BigFoston diz "Este aparelho não é um FOSTON
+FS-707DC" e fica indisponível, nada é gravado (o `autostart on` do `bfagent.py` também é
+recusado; desligar o início automático continua valendo) e o agente continua respondendo aos
+comandos de diagnóstico.
+
+O CP15 só é lido quando o `SetKMode` deixa a thread num modo privilegiado (`bf_kmode_enter`
+confere o CPSR): no Windows CE 6 ele volta sem elevar, e um `mrc` no modo usuário derruba o
+agente. Nesse caso o comando `cpu` responde `BFP_E_DENIED`. Os registradores além do conjunto
+do ARMv5 (TCM, lockdown, configuração segura) só são lidos no ARM1176.
+
+Esses valores são do chip MT3351 e do Windows CE da MediaTek, não só do FOSTON: outro
+navegador com o mesmo chip e o mesmo Windows CE passa na conferência, embora endereços e
+pinos possam mudar ([modelos compatíveis](instalacao/01-modelos-compativeis.md)).
+
 ## Como é desenhada (`src/wince/agent/ui.c`)
 
 O CE do FOSTON só tem Tahoma e Arial, sem SVG nem anti-aliasing garantido. Então:

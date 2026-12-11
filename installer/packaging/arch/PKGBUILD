@@ -2,7 +2,7 @@
 # BigFoston OS Installer: prepara o cartão SD do FOSTON FS-707DC com o BigFoston OS.
 #   makepkg -si          (baixa o código do GitHub, roda os testes e instala)
 pkgname=bigfoston-installer
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Instalador, atualizador e ferramenta de recuperação do BigFoston OS (FOSTON FS-707DC)"
 arch=('any')
@@ -20,7 +20,7 @@ pkgver() {
 
 check() {
     cd big-fostonos/installer
-    python3 -m pytest -q -p no:cacheprovider tests/test_core.py
+    python3 -m pytest -q -p no:cacheprovider tests/test_core.py tests/test_udisks.py::test_system_disk_through_lvm_luks
 }
 
 package() {

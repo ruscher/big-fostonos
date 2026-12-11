@@ -4,7 +4,7 @@
 installer/
   bigfoston_installer/
     core/          sem interface, sem plataforma
-      manifest.py    manifesto da versão (format 1) e lista de aparelhos (data/devices.json)
+      manifest.py    manifesto da versão (format 1) e lista de aparelhos (data/devices.json, format 2)
       package.py     abrir pasta/.zip de versão com lista fechada de nomes; SHA-256 por streaming
       storage.py     Card, regras de segurança (blockers/warnings), interface Storage
       install.py     preparo transacional do cartão, estado do cartão, conferência
@@ -34,15 +34,35 @@ recusa links simbólicos, `..`, arquivos extras, tamanhos acima do que o agente 
 
 | Bloqueia | Por quê |
 |---|---|
-| disco com `/`, `/boot`, `/home`, `/usr`, `/var`... | é o sistema do computador |
-| disco fixo (não removível, nem USB/SD) | não é um cartão |
+| disco com `/`, `/boot`, `/home`, `/usr`, `/var`... ou swap (partição ou arquivo), também por trás de LVM, RAID e LUKS (`slaves` no sysfs) e do `/dev/root` (número do dispositivo) | é o sistema do computador |
+| disco sem mídia removível (`MediaRemovable` do UDisks), salvo SD interno e o Windows CE pelo cabo | HD e SSD externos USB são fixos, embora o UDisks os marque `Removable` |
 | não FAT | o CE do FOSTON só lê FAT |
 | acima de 32 GB | SDXC/exFAT nunca testados; testados: SD 2 GB e SanDisk SDHC 32 GB (`docs/sd-controller.md`) |
 | somente leitura | trava do cartão / leitor |
 
-O FOSTON pelo próprio cabo (USB `045e`) é marcado: a interface avisa que arquivos grandes
-por esse caminho não são confiáveis. A identidade (série/modelo do leitor, UUID do FAT e
-tamanho) é conferida de novo antes de gravar e depois de cada remontagem.
+Um aparelho Windows CE pelo próprio cabo (USB `045e:ffff`) é marcado: a interface avisa que
+arquivos grandes por esse caminho não são confiáveis. O par `045e:ffff` é o armazenamento USB
+do Windows CE da Microsoft, comum a qualquer aparelho CE: não identifica o FOSTON. Quem
+recusa outro aparelho é o próprio agente, no aparelho (`bf_board_check`, em `docs/dual-boot.md`),
+e outro aparelho Microsoft (`045e:*`) não ganha a exceção de disco fixo. A identidade
+(série/modelo do leitor, UUID do FAT e tamanho) é conferida de novo antes de gravar e depois
+de cada remontagem.
+
+## Lista de aparelhos (`data/devices.json`, format 2)
+
+Cada aparelho tem `id`, `name`, `state`, `cpu`, `os`, `screen` e `notes`; a página de
+compatibilidade do instalador mostra a lista.
+
+| `state` | Significa | Instala |
+|---|---|:-:|
+| `verified` | instalação, partida e volta ao Windows CE testadas numa unidade real | sim |
+| `partially_verified` | partida, tela, toque e cartão testados; o resto não | sim |
+| `experimental` | partes funcionam em teste, sem garantia | não |
+| `unknown` | nunca testado | não |
+| `unsupported` | testado e incompatível | não |
+
+O carregador (`parse_devices`) recusa formato ou estado desconhecido, `id` repetido e campo
+de texto vazio ou de outro tipo. Só `notes` pode faltar ou vir vazio, mas quando vem é texto.
 
 ## Preparo do cartão (`install.Installer`)
 

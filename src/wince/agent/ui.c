@@ -350,6 +350,9 @@ static void build_base(const ui_state_t *s)
     } else if (s->setup == UI_SETUP_NOFILES) {
         lsub = L"Prepare o cartão com o BigFoston OS Installer no computador";
         lbtn = L"Indisponível";
+    } else if (s->setup == UI_SETUP_UNSUPPORTED) {
+        lsub = L"Este aparelho não é um FOSTON FS-707DC";
+        lbtn = L"Indisponível";
     } else if (!s->linux_ok) {
         lsub = L"Linux não instalado na memória interna";
         lbtn = L"Indisponível";
@@ -459,7 +462,7 @@ draw:
             int x;
             u16 *row;
             int y, r = 6;
-            for (y = PROG_Y + 34; y < PROG_Y + 46; y++) {
+            for (y = PROG_Y + 34; y < PROG_Y + 46 && y < H; y++) {
                 row = px + y * stride;
                 for (x = MARGIN; x < MARGIN + fill; x++) {
                     int a = rr_cov(x, y, MARGIN, PROG_Y + 34, MARGIN + (fill < 12 ? 12 : fill), PROG_Y + 46, r);

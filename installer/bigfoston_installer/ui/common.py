@@ -14,7 +14,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk
 
 DOMAIN = "bigfoston-installer"
 _t = gettext.translation(DOMAIN, localedir=os.path.join(os.path.dirname(__file__), "..", "locale"), fallback=True)
@@ -111,17 +111,17 @@ class Page(Adw.NavigationPage):
 
 
 def status_icon(state: str) -> str:
-    return {"tested": "emblem-ok-symbolic", "partial": "dialog-warning-symbolic",
-            "experimental": "applications-science-symbolic", "untested": "dialog-question-symbolic",
-            "incompatible": "action-unavailable-symbolic"}.get(state, "dialog-question-symbolic")
+    return {"verified": "emblem-ok-symbolic", "partially_verified": "dialog-warning-symbolic",
+            "experimental": "applications-science-symbolic", "unknown": "dialog-question-symbolic",
+            "unsupported": "action-unavailable-symbolic"}.get(state, "dialog-question-symbolic")
 
 
 STATE_TEXT = {
-    "tested": _("Compatível e testado em hardware real"),
-    "partial": _("Compatibilidade parcial"),
+    "verified": _("Compatível e testado em hardware real"),
+    "partially_verified": _("Compatibilidade parcial"),
     "experimental": _("Experimental"),
-    "untested": _("Não testado"),
-    "incompatible": _("Incompatível"),
+    "unknown": _("Não testado"),
+    "unsupported": _("Incompatível"),
 }
 
 

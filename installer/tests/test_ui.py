@@ -12,18 +12,18 @@ import pytest
 if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
     pytest.skip("sem display (use xvfb-run)", allow_module_level=True)
 
-import gi  # noqa: E402
+import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gio, GLib, Graphene, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Graphene, Gtk
 
-from bigfoston_installer.core import install as inst  # noqa: E402
-from bigfoston_installer.core.package import open_package  # noqa: E402
-from bigfoston_installer.core.storage import Card, Storage  # noqa: E402
-from bigfoston_installer.ui.common import load_css  # noqa: E402
-from bigfoston_installer.ui.window import InstallerWindow  # noqa: E402
+from bigfoston_installer.core import install as inst
+from bigfoston_installer.core.package import open_package
+from bigfoston_installer.core.storage import Card, Storage
+from bigfoston_installer.ui.common import load_css
+from bigfoston_installer.ui.window import InstallerWindow
 
 
 class FakeStorage(Storage):
@@ -196,7 +196,8 @@ def test_install_flow(win, release_dir, tmp_path):
     assert not page.next_button.get_sensitive()
     radios = find_all(page, lambda x: isinstance(x, Gtk.CheckButton))
     assert len(radios) == 1                                  # só o cartão é escolhível
-    bad = find_all(page, lambda x: isinstance(x, Adw.ActionRow) and "sistema deste computador" in (x.get_subtitle() or ""))
+    bad = find_all(page, lambda x: isinstance(x, Adw.ActionRow)
+                   and "sistema deste computador" in (x.get_subtitle() or ""))
     assert len(bad) == 1
     radios[0].set_active(True)
     pump(0.1)

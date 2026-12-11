@@ -21,6 +21,14 @@ typedef struct {
 extern uint8_t *bf_stage_data[BF_STAGES];
 extern DWORD bf_stage_len[BF_STAGES];
 
+typedef BOOL (WINAPI *SetKMode_t)(BOOL);
+
+/* SetKMode(TRUE), kept only when the thread really runs privileged: Windows CE 6 returns without
+ * changing the mode, and an mrc p15 from user mode is an undefined instruction that kills the agent.
+ * 1 in a privileged mode (restore with setk(*previous)); 0 with the mode already restored. */
+int bf_kmode_enter(SetKMode_t setk, BOOL *previous);
+/* 1 on the FS-707DC (CPU, platform, OEM); 0 with the reason in err (UTF-8) elsewhere */
+int bf_board_check(char *err, size_t err_len);
 /* Returns 0 with err filled on failure; on success it never returns (unless dry_run). */
 int bf_boot(const bf_boot_args *args, char *err, size_t err_len);
 

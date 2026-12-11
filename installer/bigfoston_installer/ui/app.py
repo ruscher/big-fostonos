@@ -12,9 +12,9 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio  # noqa: E402
+from gi.repository import Adw, Gio
 
-from .common import load_css  # noqa: E402
+from .common import load_css
 
 APP_ID = "br.org.biglinux.BigFostonInstaller"
 

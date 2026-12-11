@@ -7,15 +7,25 @@ import os
 import shutil
 import stat
 import zipfile
+from pathlib import Path
 
 import pytest
 from conftest import write_release
 
 from bigfoston_installer.core import install as inst
-from bigfoston_installer.core.manifest import ManifestError, identify, load_devices, parse_manifest
+from bigfoston_installer.core.manifest import ManifestError, load_devices, parse_devices, parse_manifest
 from bigfoston_installer.core.package import open_package
-from bigfoston_installer.core.storage import (BLOCK_BIG, BLOCK_FIXED, BLOCK_FS, BLOCK_RO, BLOCK_SYSTEM, Card,
-                                              Storage, StorageError, blockers)
+from bigfoston_installer.core.storage import (
+    BLOCK_BIG,
+    BLOCK_FIXED,
+    BLOCK_FS,
+    BLOCK_RO,
+    BLOCK_SYSTEM,
+    Card,
+    Storage,
+    StorageError,
+    blockers,
+)
 
 # ------------------------------------------------------------------ manifesto
 
@@ -131,19 +141,32 @@ def test_not_a_package(tmp_path):
 
 # ------------------------------------------------------------------ compatibilidade
 
-def test_devices_and_identify():
-    devs = load_devices()
-    assert devs[0].id == "foston-fs707dc" and devs[0].installable
-    info = {"os": "Windows CE 5.0 build 1400 ", "oem": "MTK", "platform": "APOLLO", "screen": "800x480 16 bpp"}
-    assert identify(info).id == "foston-fs707dc"
-    assert identify(dict(info, platform="OUTRA")) is None
+def test_shipped_devices():
+    """Guards: security refusal: só o FS-707DC instala; a unidade SiRF testada fica recusada."""
+    assert {d.id: d.installable for d in load_devices()} == {"foston-fs707dc": True, "yfatlas4-at10x0a": False}
+
+
+GOOD = {"id": "x", "name": "X", "state": "experimental", "cpu": "c", "os": "o", "screen": "s"}
+
+
+@pytest.mark.parametrize(("text", "msg"), [
+    ("{", "ilegível"),
+    ('{"format": 1, "devices": []}', "esperado"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, name="")]}), "'name'"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, state="tested")]}), "estado"),
+    (json.dumps({"format": 2, "devices": [dict(GOOD, notes=1)]}), "notes"),
+    (json.dumps({"format": 2, "devices": [GOOD, GOOD]}), "repetido"),
+])
+def test_devices_refused(text, msg):
+    with pytest.raises(ManifestError, match=msg):
+        parse_devices(text)
 
 
 # ------------------------------------------------------------------ regras do cartão
 
 def card(**kw):
-    base = dict(key="k", device="/dev/sdx1", label="SD", fs_type="vfat", fs_uuid="1234-ABCD", size=2 * 10 ** 9,
-                connection="usb", removable=True)
+    base = {"key": "k", "device": "/dev/sdx1", "label": "SD", "fs_type": "vfat", "fs_uuid": "1234-ABCD",
+            "size": 2 * 10 ** 9, "connection": "usb", "removable": True}
     base.update(kw)
     return Card(**base)
 
@@ -156,7 +179,19 @@ def test_blockers():
     assert BLOCK_BIG in blockers(card(size=64 * 10 ** 9))
     assert BLOCK_RO in blockers(card(read_only=True))
     assert blockers(card(size=31_900_000_000)) == []                    # SDHC de 32 GB testado
-    assert card(usb_vendor="045e").is_foston_usb
+
+
+@pytest.mark.parametrize(("kw", "fixed"), [
+    ({}, False),                                                          # leitor de cartão USB
+    ({"removable": False, "connection": "sdio"}, False),                  # leitor SD interno
+    ({"removable": False, "usb_id": "045e:ffff"}, False),                 # Windows CE pelo cabo
+    ({"removable": False}, True),                                         # HD/SSD externo USB
+    ({"removable": False, "usb_id": "045e:0745"}, True),                  # outro aparelho Microsoft
+])
+def test_fixed_disk_rule(kw, fixed):
+    """Guards: security refusal: só mídia removível; USB sozinho ou o fabricante 045e não bastam."""
+    assert (BLOCK_FIXED in blockers(card(**kw))) is fixed
+    assert card(**kw).is_wince_storage is (kw.get("usb_id") == "045e:ffff")
 
 
 # ------------------------------------------------------------------ transação (armazenamento falso)
@@ -216,16 +251,17 @@ def run_install(sd, release_dir, corrupt=None, cancel_at=None):
 
 
 def test_install_ok(sd, release_dir):
-    ins, run, steps = run_install(sd, release_dir)
+    _, run, steps = run_install(sd, release_dir)
     info = run()
     b = os.path.join(sd, "BigFoston")
     assert sorted(os.listdir(os.path.join(b, "update"))) == ["SHA256SUMS", "fs707dc.dtb", "initrd.img", "zImage"]
-    assert open(os.path.join(b, "bfagent.exe.old"), "rb").read() == b"agente antigo"
-    assert open(os.path.join(sd, "iGO", "mapa.fbl"), "rb").read() == b"mapa" * 1000      # do usuário: intacto
-    assert open(os.path.join(b, "data", "settings.conf")).read() == "home_mode = 3\n"
-    sums = open(os.path.join(b, "update", "SHA256SUMS")).read()
+    assert Path(b, "bfagent.exe.old").read_bytes() == b"agente antigo"
+    assert Path(sd, "iGO", "mapa.fbl").read_bytes() == b"mapa" * 1000      # do usuário: intacto
+    assert Path(b, "data", "settings.conf").read_text(encoding="utf-8") == "home_mode = 3\n"
+    sums = Path(b, "update", "SHA256SUMS").read_text(encoding="utf-8")
     assert "  zImage\n" in sums and "linux/" not in sums and "bfagent" not in sums     # o formato do agente
-    assert info["version"] == "0.5.1" and json.load(open(os.path.join(b, "install.json")))["agent_version"] == "0.8.0"
+    assert info["version"] == "0.5.1"
+    assert json.loads(Path(b, "install.json").read_text(encoding="utf-8"))["agent_version"] == "0.8.0"
     st = inst.card_state(sd)
     assert st["pending_update"] and st["prepared"]["version"] == "0.5.1"
     assert steps[-1].stage == "done" and steps[-1].done == steps[-1].total
@@ -236,16 +272,16 @@ def test_install_ok(sd, release_dir):
 
 
 def test_install_corrupt_card_leaves_card_as_it_was(sd, release_dir):
-    ins, run, _ = run_install(sd, release_dir, corrupt="BigFoston/update.tmp/initrd.img")
+    _, run, _ = run_install(sd, release_dir, corrupt="BigFoston/update.tmp/initrd.img")
     with pytest.raises(StorageError, match="initrd.img: o que ficou no cartão não confere"):
         run()
     b = os.path.join(sd, "BigFoston")
     assert sorted(os.listdir(b)) == ["bfagent.exe", "data"]
-    assert open(os.path.join(b, "bfagent.exe"), "rb").read() == b"agente antigo"
+    assert Path(b, "bfagent.exe").read_bytes() == b"agente antigo"
 
 
 def test_install_cancel_cleans_up(sd, release_dir):
-    ins, run, _ = run_install(sd, release_dir, cancel_at=200_000)
+    _, run, _ = run_install(sd, release_dir, cancel_at=200_000)
     with pytest.raises(inst.Cancelled):
         run()
     assert sorted(os.listdir(os.path.join(sd, "BigFoston"))) == ["bfagent.exe", "data"]
@@ -260,7 +296,8 @@ def test_install_replaces_pending_update(sd, release_dir, tmp_path):
     assert st["prepared"]["version"] == "0.5.2"
     pkg = open_package(other)
     want = {f.name.split("/")[-1]: f.sha256 for f in pkg.release.files}
-    got = dict(reversed(ln.split("  ")) for ln in open(os.path.join(sd, "BigFoston", "update", "SHA256SUMS")).read().split("\n") if ln)
+    sums = Path(sd, "BigFoston", "update", "SHA256SUMS").read_text(encoding="utf-8")
+    got = dict(reversed(ln.split("  ")) for ln in sums.split("\n") if ln)
     assert all(want[k] == v for k, v in got.items())
     assert inst.verify_card(DirStorage(sd, card()), card(), lambda s: None) == []
 
@@ -304,7 +341,7 @@ def test_backup_bigfoston_and_verify(sd, tmp_path):
     os.makedirs(dest_parent)
     b = bk.Backup(card(), sd, dest_parent, bk.SCOPE_BIGFOSTON, lambda s: None)
     out = b.run()
-    meta = json.load(open(os.path.join(out, "backup.json")))
+    meta = json.loads(Path(out, "backup.json").read_text(encoding="utf-8"))
     assert sorted(meta["files"]) == ["BigFoston/bfagent.exe", "BigFoston/data/settings.conf"]
     assert bk.verify(out) == []
     with open(os.path.join(out, "files", "BigFoston", "data", "settings.conf"), "a") as f:
@@ -317,7 +354,7 @@ def test_backup_all_and_not_on_card(sd, tmp_path):
     with pytest.raises(StorageError, match="próprio cartão"):
         bk.Backup(card(), sd, os.path.join(sd, "BigFoston"), bk.SCOPE_ALL, lambda s: None)
     out = bk.Backup(card(), sd, str(tmp_path), bk.SCOPE_ALL, lambda s: None).run()
-    assert "iGO/mapa.fbl" in json.load(open(os.path.join(out, "backup.json")))["files"]
+    assert "iGO/mapa.fbl" in json.loads(Path(out, "backup.json").read_text(encoding="utf-8"))["files"]
 
 
 def test_remove_from_card_keeps_user_files(sd, release_dir):

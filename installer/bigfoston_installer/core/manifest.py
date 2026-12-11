@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from importlib import resources
 
 FORMAT = 1
@@ -129,7 +129,11 @@ def sha256sums_text(release: Release) -> str:
 
 # ------------------------------------------------------------------ compatibilidade
 
-STATES = ("tested", "partial", "experimental", "untested", "incompatible")
+DEVICES_FORMAT = 2
+# verified: instalação, partida e volta ao Windows CE testadas numa unidade real; partially_verified:
+# partida, tela, toque e cartão testados, o resto não. Só esses dois instalam; os outros, só diagnóstico.
+STATES = ("verified", "partially_verified", "experimental", "unknown", "unsupported")
+TEXT_FIELDS = ("id", "name", "cpu", "os", "screen")
 
 
 @dataclass(frozen=True)
@@ -141,37 +145,40 @@ class Device:
     os: str
     screen: str
     notes: str = ""
-    # o que o agente devolve em "info" e confirma o modelo (todas precisam bater)
-    match: dict = field(default_factory=dict)
 
     @property
     def installable(self) -> bool:
-        return self.state in ("tested", "partial")
+        return self.state in ("verified", "partially_verified")
+
+
+def _device(d) -> Device:
+    if not isinstance(d, dict):
+        raise ManifestError("devices.json: cada aparelho é um objeto")
+    for k in TEXT_FIELDS:
+        if not isinstance(d.get(k), str) or not d[k].strip():
+            raise ManifestError(f"devices.json: {d.get('id', '?')}: campo {k!r} ausente ou vazio")
+    if not isinstance(d.get("notes", ""), str):
+        raise ManifestError(f"devices.json: {d['id']}: \"notes\" é texto")
+    if d.get("state") not in STATES:
+        raise ManifestError(f"devices.json: {d['id']}: estado desconhecido {d.get('state')!r}")
+    return Device(id=d["id"], name=d["name"], state=d["state"], cpu=d["cpu"], os=d["os"], screen=d["screen"],
+                  notes=d.get("notes", ""))
+
+
+def parse_devices(text: str) -> list[Device]:
+    try:
+        raw = json.loads(text)
+    except ValueError as e:
+        raise ManifestError(f"devices.json ilegível: {e}") from None
+    if not isinstance(raw, dict) or raw.get("format") != DEVICES_FORMAT or not isinstance(raw.get("devices"), list):
+        raise ManifestError(f"devices.json: esperado {{\"format\": {DEVICES_FORMAT}, \"devices\": [...]}}")
+    devices = [_device(d) for d in raw["devices"]]
+    ids = [d.id for d in devices]
+    if len(set(ids)) != len(ids):
+        raise ManifestError("devices.json: id repetido")
+    return devices
 
 
 def load_devices() -> list[Device]:
     """Os aparelhos conhecidos (data/devices.json, dentro do pacote do instalador)."""
-    text = resources.files("bigfoston_installer").joinpath("data/devices.json").read_text("utf-8")
-    raw = json.loads(text)
-    out = []
-    for d in raw["devices"]:
-        if d["state"] not in STATES:
-            raise ManifestError(f"devices.json: estado desconhecido {d['state']!r}")
-        out.append(Device(id=d["id"], name=d["name"], state=d["state"], cpu=d["cpu"], os=d["os"],
-                          screen=d["screen"], notes=d.get("notes", ""), match=d.get("match", {})))
-    return out
-
-
-def device_by_id(device_id: str) -> Device | None:
-    for d in load_devices():
-        if d.id == device_id:
-            return d
-    return None
-
-
-def identify(agent_info: dict[str, str]) -> Device | None:
-    """O aparelho cujo "match" bate com o que o agente informou (info do bfagent.py)."""
-    for d in load_devices():
-        if d.match and all(agent_info.get(k, "").strip().startswith(v) for k, v in d.match.items()):
-            return d
-    return None
+    return parse_devices(resources.files("bigfoston_installer").joinpath("data/devices.json").read_text("utf-8"))
