@@ -62,7 +62,7 @@ compatibilidade do instalador mostra a lista.
 | `unsupported` | testado e incompatível | não |
 
 O carregador (`parse_devices`) recusa formato ou estado desconhecido, `id` repetido e campo
-de texto vazio ou de outro tipo.
+de texto vazio ou de outro tipo. Só `notes` pode faltar ou vir vazio, mas quando vem é texto.
 
 ## Preparo do cartão (`install.Installer`)
 

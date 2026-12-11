@@ -60,15 +60,16 @@ def _unescape(path: str) -> str:
 def _system_disks() -> set[str]:
     """Discos físicos por trás das montagens do sistema e do swap (partição ou arquivo)."""
     mounts = []                      # (ponto de montagem, maj:min, origem)
-    with open(f"{PROC}/self/mountinfo", encoding="utf-8") as f:
+    with open(f"{PROC}/self/mountinfo", encoding="utf-8", errors="surrogateescape") as f:
         for line in f:
             fields, _, tail = line.partition(" - ")
-            fields = fields.split()
-            mounts.append((_unescape(fields[4]), fields[2], _unescape(tail.split()[1])))
+            # só o espaço ASCII separa: split() sem argumento também corta no U+00A0 de um nome
+            fields = fields.split(" ")
+            mounts.append((_unescape(fields[4]), fields[2], _unescape(tail.split(" ")[1])))
     sources = [(dev_number, src) for mount_point, dev_number, src in mounts if mount_point in SYSTEM_MOUNTS]
-    with open(f"{PROC}/swaps", encoding="utf-8") as f:
+    with open(f"{PROC}/swaps", encoding="utf-8", errors="surrogateescape") as f:
         for line in f.readlines()[1:]:
-            src = _unescape(line.split()[0])
+            src = _unescape(line.split(" ", 1)[0])
             if src.startswith("/dev/"):
                 sources.append(("", src))
                 continue

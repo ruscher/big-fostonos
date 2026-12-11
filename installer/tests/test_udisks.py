@@ -101,21 +101,29 @@ def test_system_disk_through_lvm_luks(tmp_path, monkeypatch):
     (sys_root / "dev/block").mkdir(parents=True)
     (sys_root / "dev/block/8:65").symlink_to(sys_root / "devices/pci1/sdy/sdy1")
     (proc / "self").mkdir(parents=True)
-    (proc / "self/mountinfo").write_text(
-        "22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/dm-1 rw\n"
-        "23 22 8:65 / /boot rw,relatime shared:2 - ext4 /dev/root rw\n"
-        "24 22 0:31 / /var rw,relatime shared:3 - btrfs /dev/dm-1 rw\n"
-        "30 22 0:40 / /mnt rw,relatime shared:4 - btrfs /dev/sdw rw\n"
-        "31 30 0:41 / /mnt/swap\\040area rw,relatime shared:5 - btrfs /dev/sdz rw\n"
-        "40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
+    # o subvolume de /home tem um espaço sem quebra (U+00A0) e /mnt/\xff não é UTF-8: os campos só se
+    # separam no espaço ASCII e os bytes passam como estão
+    (proc / "self/mountinfo").write_bytes(
+        b"22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/dm-1 rw\n"
+        b"23 22 8:65 / /boot rw,relatime shared:2 - ext4 /dev/root rw\n"
+        b"24 22 0:31 / /var rw,relatime shared:3 - btrfs /dev/dm-1 rw\n"
+        b"25 22 0:32 /@\xc2\xa0home /home rw,relatime shared:6 - btrfs /dev/sdv rw\n"
+        b"30 22 0:40 / /mnt rw,relatime shared:4 - btrfs /dev/sdw rw\n"
+        b"31 30 0:41 / /mnt/swap\\040area rw,relatime shared:5 - btrfs /dev/sdz rw\n"
+        b"32 30 0:42 / /mnt/\xff rw,relatime shared:7 - vfat /dev/sdu rw\n"
+        b"40 22 8:33 / /run/media/u/CARD rw shared:9 - vfat /dev/sdx1 rw\n")
     block("sdz", "pci2/sdz")                   # disco com um arquivo de swap num btrfs (número anônimo)
     block("sdw", "pci3/sdw")                   # outro btrfs, montado mais acima
-    (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n"
-                                "/mnt/swap\\040area/swapfile\tfile\t1024\t0\t-2\n")
+    block("sdv", "pci4/sdv")                   # /home num subvolume btrfs
+    # o kernel completa o nome com espaços até a coluna 40 e separa as outras colunas com tab
+    (proc / "swaps").write_text("Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+                                f"{'/mnt/swap\\040area/swapfile':<40}file\t\t1024\t\t0\t\t-2\n"
+                                # cortado no U+00A0, o nome cairia em /mnt/swap area (sdz), não em /mnt (sdw)
+                                f"{'/mnt/swap\\040area\u00a0old/swapfile':<40}file\t\t1024\t\t0\t\t-3\n")
     monkeypatch.setattr(u, "SYS", str(sys_root))
     monkeypatch.setattr(u, "PROC", str(proc))
 
-    assert u._system_disks() == {"nvme0n1", "sdy", "sdz"}
+    assert u._system_disks() == {"nvme0n1", "sdv", "sdw", "sdy", "sdz"}
     assert u._disks_under("sdx1") == {"sdx"}
     assert u._usb_id("sdx") == "045e:ffff"
     assert u._usb_id("nvme0n1") == ""
