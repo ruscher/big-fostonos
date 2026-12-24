@@ -109,9 +109,9 @@ de verdade.
 Com um jogo aberto, uma notificação, um diálogo ou o botão de energia devem pausar o jogo e mostrar
 a interface. Ao fechar, o jogo volta com a tela completa e continua pausado.
 
-## Pendente
+## Testado no aparelho
 
-Nada. Os três jogos foram testados no aparelho com o dedo e com o controle, pelo roteiro acima.
+Os três jogos foram testados no aparelho com o dedo e com o controle, pelo roteiro acima.
 
 O modo tela cheia do `webremote.c` tinha o mesmo erro de mapeamento do framebuffer que os jogos: a
 imagem descia 24 px. Depois da correção, foi testado com o `bfweb-pc.py` e um vídeo 16:9 em tela

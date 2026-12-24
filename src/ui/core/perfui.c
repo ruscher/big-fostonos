@@ -588,10 +588,8 @@ static void prio_update(void)
     } else if(!tv_mode) tv_boost_at = 0;
 }
 
-/* /run/bigfoston-quiet: existe enquanto o modo performance vale (TV, GPS, Big Remote Play,
- * vídeo do Internet, manual); as tarefas periódicas do sistema (o relatório "alive" do
- * S10bigfoston) pulam a vez, senão os processos dele tiram a CPU do bfrp e a imagem dá um
- * tranco. /run some ao desligar. */
+/* Existe enquanto o modo performance vale: o relatório "alive" do S10bigfoston pula a vez, senão
+ * os processos dele tiram a CPU do bfrp e a imagem dá um tranco. /run some ao desligar. */
 #define QUIET_FLAG "/run/bigfoston-quiet"
 static void quiet_flag(bool want)
 {
