@@ -10,7 +10,6 @@
 /* x: centro do painel; y: topo (ajustados para caber na tela). Abrir de novo fecha. */
 void volpop_open(int x, int y);
 void volpop_close(void);
-bool volpop_is_open(void);
 void volpop_toggle_mute(void);
 /* teclas de volume: abre o painel (se fechado) e muda delta pontos */
 void volpop_step(int delta);

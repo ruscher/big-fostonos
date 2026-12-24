@@ -341,5 +341,3 @@ void webaudio_hold(bool on)
     pthread_mutex_unlock(&mu);
     if(on) for(int i = 0; i < 25 && live; i++) usleep(20000);   /* espera soltar o /dev/dsp */
 }
-
-bool webaudio_playing(void) { return live; }

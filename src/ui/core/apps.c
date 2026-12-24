@@ -91,14 +91,6 @@ const bf_app_entry_t *apps_find(const char *id)
 
 bf_group_t apps_group_of(const bf_app_entry_t *a) { return desktop_group(a->categories); }
 
-int apps_in_group(bf_group_t g, int *out, int max)
-{
-    ensure();
-    int n = 0;
-    for(int i = 0; i < n_list && n < max; i++) if(apps_group_of(&list[i]) == g) out[n++] = i;
-    return n;
-}
-
 uint32_t apps_color(const bf_app_entry_t *a) { return a->color ? a->color : desktop_group_color(apps_group_of(a)); }
 
 /* algo mudou: relê, refaz os ícones, procura os mapas dos controles de novo (o app pode

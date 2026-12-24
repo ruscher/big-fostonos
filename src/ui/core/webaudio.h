@@ -26,6 +26,5 @@ bool webaudio_listen(void);                  /* abre a porta (app Internet abert
 void webaudio_close(void);                   /* fecha a porta e a conexão, descarta o som */
 void webaudio_set_token(const char *token);  /* NULL: nenhuma conexão de som aceita */
 void webaudio_hold(bool on);                 /* outra parte precisa do /dev/dsp */
-bool webaudio_playing(void);
 
 #endif

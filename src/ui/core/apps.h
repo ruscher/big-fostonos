@@ -18,8 +18,6 @@ int apps_count(void);
 const bf_app_entry_t *apps_get(int i);
 const bf_app_entry_t *apps_find(const char *id);
 bf_group_t apps_group_of(const bf_app_entry_t *a);
-/* índices dos apps do grupo, em ordem de nome; devolve quantos */
-int apps_in_group(bf_group_t g, int *out, int max);
 
 /* ícone 56x56 (A8, pintado de branco como os do sistema) ou NULL (sem ícone: a inicial) */
 const lv_image_dsc_t *apps_icon(const bf_app_entry_t *a);

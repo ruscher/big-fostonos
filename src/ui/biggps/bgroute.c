@@ -91,14 +91,6 @@ static int node_mode(const bgr_pack_t *p) { return (p->h.flags & BGR_F_NODE) != 
 /* CH nodes: routing nodes (node mode) or arcs (turn-expanded graph) */
 static uint32_t ch_nodes(const bgr_pack_t *p) { return node_mode(p) ? p->h.nodes : p->h.arcs; }
 
-void bgr_cache_stats(bgr_pack_t *p, unsigned *pages, unsigned *misses)
-{
-    unsigned n = 0;
-    for (unsigned i = 0; i < NPAGES; i++) n += p->slot[i].valid;
-    *pages = n;
-    *misses = p->misses;
-}
-
 /* ------------------------------------------------------------- open/close */
 
 bgr_pack_t *bgr_open(const char *path, char *err, size_t errlen)

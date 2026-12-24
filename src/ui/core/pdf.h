@@ -17,5 +17,4 @@ typedef struct {
 } pdf_text_t;
 
 bool pdf_extract(const char *path, pdf_text_t *out, char *err, size_t errn);
-void pdf_free(pdf_text_t *p);
 #endif
