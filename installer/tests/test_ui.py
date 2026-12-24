@@ -23,6 +23,7 @@ from gi.repository import Adw, Gio, GLib, Graphene, Gtk
 from bigfoston_installer.core import install as inst
 from bigfoston_installer.core.package import open_package
 from bigfoston_installer.core.storage import Card, Storage
+from bigfoston_installer.ui import window
 from bigfoston_installer.ui.common import load_css
 from bigfoston_installer.ui.window import InstallerWindow
 
@@ -326,6 +327,46 @@ def test_finished_behind_the_question(checking_backup):
     pump()
     assert w.get_mapped() and w.get_visible_dialog() is None
     assert os.path.isdir(os.path.join(sd, "BigFoston", "update"))
+
+
+def test_late_package_discarded(win, release_dir, tmp_path, monkeypatch):
+    """Escolhidos dois pacotes, o primeiro que termina de abrir depois não toma o lugar do segundo."""
+    w, _st, _sd = win
+    late, go_on = tmp_path / "late", threading.Event()
+    late.mkdir()
+    closed = []
+
+    def open_slowly(path):
+        pkg = open_package(release_dir)
+        pkg.source = path
+        if path == str(late):
+            go_on.wait(20)
+            pkg.close = lambda: closed.append(path)
+        return pkg
+
+    class Chooser:
+        def __init__(self, **_kw):
+            self.set_filters = lambda _filters: None
+
+        def open(self, _parent, _cancellable, done):
+            done(self, None)
+
+        def open_finish(self, _result):
+            return Gio.File.new_for_path(choice)
+    monkeypatch.setattr(window, "open_package", open_slowly)
+    monkeypatch.setattr(Gtk, "FileDialog", Chooser)
+    w.start_update()
+    pump()
+    page = top(w)
+    pick = find(page, lambda x: isinstance(x, Gtk.Button) and x.get_label() == "Escolher...")
+    choice = str(late)
+    pick.emit("clicked")
+    choice = release_dir
+    pick.emit("clicked")
+    assert wait_for(page.next_button.get_sensitive)
+    go_on.set()
+    assert wait_for(lambda: closed == [str(late)])
+    assert w.state.package.source == release_dir and page.next_button.get_sensitive()
 
 
 def test_card_removed_after_choice(win, release_dir):

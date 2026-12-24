@@ -114,6 +114,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.nav.add(self.home_page())
         self.cancel_run: Callable[[], None] | None = None  # o preparo em curso; fechar pergunta antes
         self.installer: inst.Installer | None = None
+        self.loading: object | None = None                 # a última abertura de pacote pedida
         self.quitting = False
         self.connect("close-request", self.on_close_request)
 
@@ -376,6 +377,7 @@ class InstallerWindow(Adw.ApplicationWindow):
     def version_page(self):
         page = Page(_("Versão do BigFoston OS"), "version", _("Continuar"), self.after_version)
         page.next_button.set_sensitive(self.state.package is not None)
+        self.loading = None
         page.add(label(_("Escolha o pacote da versão (o arquivo BigFoston-OS-FS707DC-<versão>.zip baixado do "
                          "GitHub Releases, ou a pasta dele). O instalador confere cada arquivo antes de usar."),
                        ("dim-label",)))
@@ -439,6 +441,17 @@ class InstallerWindow(Adw.ApplicationWindow):
             spinner.set_visible(True)
             spinner.start()
             page.next_button.set_sensitive(False)
+            self.loading = token = object()
+
+            def opened(pkg):
+                if self.loading is token:
+                    show(pkg)
+                else:
+                    pkg.close()                # outro pacote foi escolhido enquanto este abria
+
+            def refused(e):
+                if self.loading is token:
+                    fail(e)
 
             def work():
                 pkg = open_package(path)
@@ -448,7 +461,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                     pkg.close()
                     raise
                 return pkg
-            run_bg(work, show, fail)
+            run_bg(work, opened, refused)
 
         def on_pick(*_a):
             dlg = Gtk.FileDialog(title=_("Pacote do BigFoston OS"))
