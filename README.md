@@ -51,7 +51,7 @@ aparelho Linux moderno, com interface de toque própria:
 
 | 🪟 Foston Glass | 🗺️ Big GPS | 📞 Telefone | 📺 TV |
 |:-:|:-:|:-:|:-:|
-| ![](docs/images/ui/44-glass-inicio.png) | ![](docs/images/big-gps/aparelho-mapa-df.png) | ![](docs/images/ui/45-telefone-discador.png) | ![](docs/images/ui/46-tv.png) |
+| ![Tela inicial no tema Foston Glass](docs/images/ui/44-glass-inicio.png) | ![Mapa do Distrito Federal no Big GPS](docs/images/big-gps/aparelho-mapa-df.png) | ![Discador do Telefone](docs/images/ui/45-telefone-discador.png) | ![Tela da TV digital](docs/images/ui/46-tv.png) |
 
 ---
 
@@ -82,12 +82,14 @@ Baixe o `BigFoston-OS-FS707DC-<versão>.zip` em
 
 | Início | Versão conferida | Só cartões seguros | Resumo |
 |:-:|:-:|:-:|:-:|
-| ![](docs/images/instalador/01-inicio.png) | ![](docs/images/instalador/04-versao.png) | ![](docs/images/instalador/06-cartao.png) | ![](docs/images/instalador/08-resumo.png) |
+| ![Tela inicial do instalador](docs/images/instalador/01-inicio.png) | ![Pacote escolhido, com versão e integridade](docs/images/instalador/04-versao.png) | ![Lista de cartões e dos discos recusados](docs/images/instalador/06-cartao.png) | ![Resumo do que será gravado](docs/images/instalador/08-resumo.png) |
 
 O instalador confere o SHA-256 de cada arquivo do pacote, só oferece cartões de memória em
 FAT (recusa o disco do sistema, mesmo em LVM, RAID ou LUKS, e HD ou SSD externo), faz
 backup, grava numa **transação** (relendo cada arquivo do próprio cartão antes de confirmar)
-e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-cartao.md)
+e ejeta. **Cancelar** funciona até a troca final dos arquivos, também durante o backup, e
+fechar a janela no meio da gravação pede confirmação. Depois, **Verificar e reparar** relê o
+cartão e mostra se o FOSTON aplicou ou recusou a versão. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-cartao.md)
 
 ### 2️⃣ No FOSTON: instalar o Dual Boot
 
@@ -98,11 +100,11 @@ e ejeta. ➜ [passo a passo com todas as telas](docs/instalacao/03-preparar-o-ca
 
 | Aberto pelo cartão | Confirmação | Instalado |
 |:-:|:-:|:-:|
-| ![](docs/images/dual-boot/07-pelo-cartao.png) | ![](docs/images/dual-boot/08-confirmar-instalar.png) | ![](docs/images/dual-boot/10-instalado.png) |
+| ![Tela Dual Boot com o botão Instalar o Dual Boot](docs/images/dual-boot/07-pelo-cartao.png) | ![Pedido de confirmação da instalação](docs/images/dual-boot/08-confirmar-instalar.png) | ![Aviso de Dual Boot instalado](docs/images/dual-boot/10-instalado.png) |
 
 ➜ [o que cada toque faz](docs/instalacao/04-instalar-no-foston.md)
 
-> 🧪 **Transparência:** o botão “Instalar o Dual Boot” (agente 0.8.1) é novo e ainda não rodou
+> 🧪 **Transparência:** o botão “Instalar o Dual Boot” (desde o agente 0.8.0) ainda não rodou
 > no aparelho; ele junta peças já validadas no FOSTON real (atualização pelo cartão, início
 > automático, tela Dual Boot). O caminho validado no aparelho é a
 > [instalação pelo cabo USB](docs/instalacao/08-instalacao-avancada-usb.md).
@@ -123,7 +125,10 @@ Desligue e ligue: a tela **Dual Boot** conta 12 s e inicia o BigFoston OS. Toque
 | **FOSTON FS-707DC** (MT3351, Windows CE 5.0 build 1400, `APOLLO`/`MTK`, 7" 800×480) | ✅ compatível, testado em hardware real |
 | Outros modelos FOSTON e outros navegadores com MT3351 | ❓ não testados: com o mesmo chip e o mesmo Windows CE da MediaTek, o agente não os distingue do FS-707DC; não instale |
 | Navegador 4,3" SiRF Atlas-IV (OEM `YFAtlas4`, plataforma `AT10X0A`) | ⛔ testado numa unidade: incompatível |
-| Navegadores com outro processador | ⛔ incompatíveis: o agente recusa o Dual Boot e o Linux e fica só no diagnóstico |
+| Navegadores com outro processador | ⛔ incompatíveis: a partir do 0.8.1, o agente recusa o Dual Boot e o Linux e fica só no diagnóstico |
+
+> ⚠️ Os pacotes até o BigFoston OS 0.6.6 trazem o agente 0.8.0, que **não** confere o aparelho.
+> Confira o modelo antes de instalar.
 
 ➜ [como conferir o seu e o hardware em detalhe](docs/instalacao/01-modelos-compativeis.md)
 

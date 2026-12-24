@@ -14,7 +14,7 @@ VARIANT   ?= sim
 JOBS      ?= $(shell nproc 2>/dev/null || echo 2)
 BUILD     := build/$(VARIANT)
 BIN       := $(BUILD)/bigfoston-shell
-VERSION   := 0.6.6
+VERSION   := 0.6.7
 
 LVGL_DIR  := third_party/lvgl
 # LVGL e nanosvg não vão no git: num checkout novo, baixa os dois (SHA-256 conferido) antes de

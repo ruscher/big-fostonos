@@ -100,7 +100,7 @@ flowchart LR
 
 - O progresso mostrado são **bytes de verdade**, com velocidade e tempo restante; o
   **Registro técnico** mostra cada etapa.
-- **Cancelar** funciona até a troca de nomes; uma falha antes dela deixa o cartão como estava.
+- **Cancelar** funciona no backup e na gravação, até a troca de nomes; uma falha antes dela deixa o cartão como estava.
 - A releitura vem do cartão, não do cache do computador: um cartão que corrompe ao gravar é
   pego aqui.
 
