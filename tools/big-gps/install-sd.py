@@ -14,6 +14,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 import argparse
 import hashlib
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -25,6 +26,7 @@ ADDR = "192.168.7.2"
 SSH = ["ssh", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20", "-o", "BatchMode=yes", HOST]
 REMOTE = "/mnt/sd/BigFoston/big-gps"
 BGRECV = os.path.join(HERE, "bgrecv", "bgrecv")
+REMOTE_BGRECV = "/run/bgrecv"      # /tmp is open to the unprivileged user of the Run app
 
 
 class InstallError(Exception):
@@ -118,7 +120,8 @@ def ssh(cmd, data=None, timeout=120):
 
 def send_one(local, remote_tmp, port):
     size = os.path.getsize(local)
-    p = subprocess.Popen(SSH + [f"/tmp/bgrecv {ADDR} {port} {size} {remote_tmp}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p = subprocess.Popen(SSH + [f"{REMOTE_BGRECV} {ADDR} {port} {size} {shlex.quote(remote_tmp)}"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     line = p.stdout.readline().decode().strip()
     if line != "pronto":
         p.kill()
@@ -143,7 +146,7 @@ def install_net(src, only):
     if ssh("bigfoston-sd status").strip() != "rw":
         raise InstallError("o cartão não está montado com gravação no aparelho")
     with open(BGRECV, "rb") as f:
-        ssh("cat > /tmp/bgrecv && chmod 755 /tmp/bgrecv", f.read())
+        ssh(f"cat > {REMOTE_BGRECV} && chmod 755 {REMOTE_BGRECV}", f.read())
     old = {}
     try:
         for line in ssh(f"cat {REMOTE}/MANIFEST.sha256 2>/dev/null; true").splitlines():
@@ -158,23 +161,23 @@ def install_net(src, only):
         if old.get(name) == h:
             print(f"{name}: já está no cartão")
             continue
-        if "'" in name or ".." in name.split("/"):
+        if ".." in name.split("/"):
             raise InstallError(f"nome inválido: {name}")
         d = f"{REMOTE}/{name}"
-        ssh(f"mkdir -p '{os.path.dirname(d)}'")
+        ssh(f"mkdir -p {shlex.quote(os.path.dirname(d))}")
         t0 = time.time()
         got = send_one(os.path.join(src, name), d + ".tmp", port)
         port += 1
         if got != h:
-            ssh(f"rm -f '{d}.tmp'")
+            ssh(f"rm -f {shlex.quote(d + '.tmp')}")
             raise InstallError(f"{name}: SHA-256 recebido não confere")
-        ssh(f"mv '{d}.tmp' '{d}' && sync")
+        ssh(f"mv {shlex.quote(d + '.tmp')} {shlex.quote(d)} && sync")
         old[name] = h
         man = "".join(f"{hh}  {nn}\n" for nn, hh in sorted(old.items())).encode()
         ssh(f"cat > {REMOTE}/MANIFEST.sha256.tmp && mv {REMOTE}/MANIFEST.sha256.tmp {REMOTE}/MANIFEST.sha256 && sync", man)
         mb = os.path.getsize(os.path.join(src, name)) / 1e6
         print(f"{name}: {mb:.1f} MB em {time.time() - t0:.0f} s ({mb / max(time.time() - t0, 0.1):.2f} MB/s), conferido")
-    ssh("rm -f /tmp/bgrecv")
+    ssh(f"rm -f {REMOTE_BGRECV}")
 
 
 def main():
