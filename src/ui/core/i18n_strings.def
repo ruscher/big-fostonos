@@ -818,7 +818,7 @@ X(S_PERFM_ON_PLAN,  "perfm.on_plan",  "Ligado pelo plano de energia", "On by the
 X(S_PERFM_WHY_PLAN, "perfm.why_plan", "Ligado pelo plano de energia: GPS e tarefas pausam fora dos apps que os usam.", "On by the power plan: GPS and tasks pause outside the apps that use them.", "Encendido por el plan de energía: GPS y tareas se pausan fuera de las apps que los usan.")
 X(S_PLAN_TITLE,     "plan.title",     "Plano de energia", "Power plan", "Plan de energía")
 X(S_PLAN_ECO,       "plan.eco",       "Economia", "Power saver", "Ahorro")
-X(S_PLAN_ECO_SUB,   "plan.eco_sub",   "Brilho até 50 %, tela escurece em 1 min, sem sons e efeitos; GPS e tarefas só quando um app usa.", "Brightness up to 50 %, screen dims after 1 min, no sounds or effects; GPS and tasks only when an app uses them.", "Brillo hasta 50 %, la pantalla se atenúa en 1 min, sin sonidos ni efectos; GPS y tareas solo cuando una app los usa.")
+X(S_PLAN_ECO_SUB,   "plan.eco_sub",   "Brilho até a metade, tela escurece em 1 min, sem sons e efeitos; GPS e tarefas só quando um app usa.", "Brightness up to half, screen dims after 1 min, no sounds or effects; GPS and tasks only when an app uses them.", "Brillo hasta la mitad, la pantalla se atenúa en 1 min, sin sonidos ni efectos; GPS y tareas solo cuando una app los usa.")
 X(S_PLAN_BAL,       "plan.bal",       "Equilibrado", "Balanced", "Equilibrado")
 X(S_PLAN_BAL_SUB,   "plan.bal_sub",   "Como sempre: efeitos completos e o modo performance com vídeo, TV ou controle.", "As usual: full effects and performance mode with video, TV or controller.", "Como siempre: efectos completos y el modo rendimiento con video, TV o mando.")
 X(S_PLAN_PERF,      "plan.perf",      "Desempenho", "Performance", "Rendimiento")
