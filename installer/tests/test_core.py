@@ -164,7 +164,7 @@ def test_zip_unreadable(release_dir, tmp_path, monkeypatch, damage):
     assert list(scratch.iterdir()) == []
 
 
-def test_manifest_not_utf8(tmp_path):
+def test_manifest_encoding_refused(tmp_path):
     (tmp_path / "manifest.json").write_bytes(b'{"notes": "\xe9"}')
     with pytest.raises(ManifestError, match="UTF-8"):
         open_package(str(tmp_path))

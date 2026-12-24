@@ -1,4 +1,4 @@
-/* test_i18n.c — o catálogo de idioma do cartão (core/i18n.c): os textos viram formato de printf,
+/* test_i18n.c: o catálogo de idioma do cartão (core/i18n.c): os textos viram formato de printf,
  * então só vale uma entrada com as mesmas conversões do texto embutido.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include "core/i18n.h"
