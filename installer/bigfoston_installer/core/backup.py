@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -50,25 +51,36 @@ def _inside(path: str, parent: str) -> bool:
 
 
 class Backup:
-    def __init__(self, card: Card, mount: str, dest_parent: str, scope: str, report: Callable[[Step], None]):
+    def __init__(self, card: Card, mount: str, dest_parent: str, scope: str, report: Callable[[Step], None],
+                 cancel_event: threading.Event | None = None):
         if _inside(dest_parent, mount):
             raise StorageError("O backup não pode ficar no próprio cartão: escolha uma pasta do computador.")
         self.card, self.mount, self.scope, self.report = card, mount, scope, report
         stamp = time.strftime("%Y-%m-%d-%H%M%S")
         label = "".join(ch for ch in (card.label or "SD") if ch.isalnum() or ch in "-_") or "SD"
         self.dest = os.path.join(dest_parent, f"BigFoston-backup-{stamp}-{label}")
-        self.cancel_event = threading.Event()
+        self.cancel_event = cancel_event or threading.Event()
 
-    def cancel(self) -> bool:
-        self.cancel_event.set()
-        return True
+    def _check_cancel(self):
+        if self.cancel_event.is_set():
+            raise Cancelled()
 
     def run(self) -> str:
         files, total = plan(self.mount, self.scope)
         st = os.statvfs(os.path.dirname(self.dest) or ".")
         if st.f_bavail * st.f_frsize < total + (16 << 20):
             raise StorageError("Não há espaço suficiente no computador para o backup.")
-        os.makedirs(os.path.join(self.dest, "files"))
+        os.makedirs(self.dest)
+        try:
+            self._copy_and_verify(files, total)
+        except BaseException:
+            shutil.rmtree(self.dest, ignore_errors=True)      # uma cópia pela metade não é um backup
+            raise
+        self.report(Step("done", "Backup feito e conferido", total, total))
+        return self.dest
+
+    def _copy_and_verify(self, files: list[str], total: int) -> None:
+        os.mkdir(os.path.join(self.dest, "files"))
         index, done = {}, 0
         for rel in files:
             src = os.path.join(self.mount, rel)
@@ -77,8 +89,7 @@ class Backup:
             h = hashlib.sha256()
             with open(src, "rb") as fi, open(dst, "wb") as fo:
                 while chunk := fi.read(CHUNK):
-                    if self.cancel_event.is_set():
-                        raise Cancelled()
+                    self._check_cancel()
                     h.update(chunk)
                     fo.write(chunk)
                     done += len(chunk)
@@ -90,11 +101,15 @@ class Backup:
                 "files": index}
         with open(os.path.join(self.dest, "backup.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1, ensure_ascii=False)
-        problems = verify(self.dest, self.report)
+
+        def verify_step(step: Step):
+            self._check_cancel()
+            self.report(step)
+
+        problems = verify(self.dest, verify_step)
         if problems:
             raise StorageError("O backup não confere: " + problems[0])
-        self.report(Step("done", "Backup feito e conferido", total, total))
-        return self.dest
+        self._check_cancel()
 
 
 def verify(dest: str, report: Callable[[Step], None] | None = None) -> list[str]:

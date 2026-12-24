@@ -46,7 +46,6 @@ bool webproc_available(void)
 }
 
 bool webproc_running(void) { return pid > 0; }
-int webproc_pid(void) { return pid; }
 const lv_image_dsc_t *webproc_image(void) { return shm ? &dsc : NULL; }
 
 long webproc_rss_kb(void)

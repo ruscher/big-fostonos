@@ -84,7 +84,7 @@ static void cpu_read(cpu_t *c)
 }
 
 static const char *watch[] = { "bluealsa", "bluealsa-aplay", "bluetoothd", "bfgps", "bigfoston-shell", "bfbt-agent",
-                               "mpg123", "espeak-ng", NULL };
+                               "mpg123", NULL };
 typedef struct { int pid; char name[32]; unsigned long long ut, st, ut0, st0; } proc_t;
 static proc_t procs[MAXP];
 static int nprocs;

@@ -5,6 +5,7 @@ $BF_SHOTS (se definido). Rodar com:  xvfb-run -a python3 -m pytest installer/tes
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import os
+import threading
 import time
 
 import pytest
@@ -22,6 +23,7 @@ from gi.repository import Adw, Gio, GLib, Graphene, Gtk
 from bigfoston_installer.core import install as inst
 from bigfoston_installer.core.package import open_package
 from bigfoston_installer.core.storage import Card, Storage
+from bigfoston_installer.ui import window
 from bigfoston_installer.ui.common import load_css
 from bigfoston_installer.ui.window import InstallerWindow
 
@@ -233,6 +235,156 @@ def test_install_flow(win, release_dir, tmp_path):
     pump()
     assert top(w).kind == "done"
     shot(w, "12-concluido")
+
+
+def press(w, kind):
+    top(w).next_button.emit("clicked")
+    assert wait_for(lambda: top(w).kind == kind), (top(w).kind, kind)
+
+
+def to_summary(w, release_dir):
+    """Atualizar com o pacote já aberto, até o resumo."""
+    w.start_update()
+    w.set_package(open_package(release_dir))
+    w.nav.pop()
+    w.push(w.version_page())
+    press(w, "card")
+    assert wait_for(lambda: len(find_all(top(w), lambda x: isinstance(x, Gtk.CheckButton))) == 1)
+    find_all(top(w), lambda x: isinstance(x, Gtk.CheckButton))[0].set_active(True)
+    press(w, "backup")
+    press(w, "summary")
+
+
+def confirm(w):
+    top(w).next_button.emit("clicked")
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.get_visible_dialog().emit("response", "go")
+    w.get_visible_dialog().close()
+
+
+@pytest.fixture
+def checking_backup(win, release_dir, monkeypatch):
+    """O preparo parado na conferência do backup, até o teste soltar."""
+    from bigfoston_installer.core import backup as bk
+    w, _st, sd = win
+    checking, go_on = threading.Event(), threading.Event()
+    real = bk.verify
+
+    def slow_verify(dest, report=None):
+        checking.set()
+        go_on.wait(20)
+        return real(dest, report)
+    monkeypatch.setattr(bk, "verify", slow_verify)
+    to_summary(w, release_dir)
+    pc = os.path.join(os.path.dirname(sd), "pc")
+    w.state.backup_dest = pc
+    confirm(w)
+    assert wait_for(checking.is_set)
+    yield w, sd, pc, go_on
+    go_on.set()
+
+
+def untouched(sd, pc):
+    return not os.path.exists(os.path.join(sd, "BigFoston", "update")) and os.listdir(pc) == []
+
+
+def test_cancel_while_checking_backup(checking_backup):
+    """Guards: recovery: Cancelar na conferência do backup não deixa gravar o cartão."""
+    w, sd, pc, go_on = checking_backup
+    page = top(w)
+    page.next_button.emit("clicked")
+    go_on.set()
+    assert wait_for(page.get_can_pop)
+    assert untouched(sd, pc) and w.cancel_run is None
+
+
+def test_close_while_preparing(checking_backup):
+    """Guards: recovery: fechar o aviso ou insistir no X não abandona o preparo; confirmar cancela e fecha."""
+    w, sd, pc, go_on = checking_backup
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.close()                                               # o X de novo só fecha o aviso, como o Esc
+    assert wait_for(lambda: w.get_visible_dialog() is None)
+    assert w.get_mapped() and not w.quitting
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.get_visible_dialog().emit("response", "quit")
+    assert w.get_mapped() and w.quitting and not top(w).next_button.get_sensitive()
+    go_on.set()
+    assert wait_for(lambda: not w.get_mapped())
+    assert untouched(sd, pc)
+
+
+def test_finished_behind_the_question(checking_backup):
+    """Guards: recovery: o cartão que ficou pronto com a pergunta aberta termina no guia, não fecha como cancelado."""
+    w, sd, _pc, go_on = checking_backup
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    question = w.get_visible_dialog()
+    go_on.set()
+    assert wait_for(lambda: top(w).kind == "guide", 40)
+    question.emit("response", "quit")
+    pump()
+    assert w.get_mapped() and w.get_visible_dialog() is None
+    assert os.path.isdir(os.path.join(sd, "BigFoston", "update"))
+
+
+def test_late_package_discarded(win, release_dir, tmp_path, monkeypatch):
+    """Escolhidos dois pacotes, o primeiro que termina de abrir depois não toma o lugar do segundo."""
+    w, _st, _sd = win
+    late, go_on = tmp_path / "late", threading.Event()
+    late.mkdir()
+    closed = []
+
+    def open_slowly(path):
+        pkg = open_package(release_dir)
+        pkg.source = path
+        if path == str(late):
+            go_on.wait(20)
+            pkg.close = lambda: closed.append(path)
+        return pkg
+
+    class Chooser:
+        def __init__(self, **_kw):
+            self.set_filters = lambda _filters: None
+
+        def open(self, _parent, _cancellable, done):
+            done(self, None)
+
+        def open_finish(self, _result):
+            return Gio.File.new_for_path(choice)
+    monkeypatch.setattr(window, "open_package", open_slowly)
+    monkeypatch.setattr(Gtk, "FileDialog", Chooser)
+    w.start_update()
+    pump()
+    page = top(w)
+    pick = find(page, lambda x: isinstance(x, Gtk.Button) and x.get_label() == "Escolher...")
+    choice = str(late)
+    pick.emit("clicked")
+    choice = release_dir
+    pick.emit("clicked")
+    assert wait_for(page.next_button.get_sensitive)
+    go_on.set()
+    assert wait_for(lambda: closed == [str(late)])
+    assert w.state.package.source == release_dir and page.next_button.get_sensitive()
+
+
+def test_card_removed_after_choice(win, release_dir):
+    """O cartão tirado no resumo vira um erro que se entende, e "&" num rótulo aparece na linha."""
+    w, st, _sd = win
+    st.cards[0].label = "A & B <c>"
+    st.watch = lambda cb: setattr(st, "changed", cb) or 1
+    to_summary(w, release_dir)
+    card_page = w.nav.get_previous_page(w.nav.get_previous_page(top(w)))
+    assert find(card_page, lambda x: isinstance(x, Gtk.Label) and "A & B <c>" in x.get_text())
+    st.cards = st.cards[1:]
+    st.changed()
+    pump(1.0)
+    assert w.state.card.label == "A & B <c>"
+    confirm(w)
+    page = top(w)
+    assert wait_for(page.get_can_pop)
+    assert "removido" in w.get_visible_dialog().get_body()
 
 
 def test_repair_and_restore(win, release_dir):

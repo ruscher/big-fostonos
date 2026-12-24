@@ -6,6 +6,8 @@ import json
 import os
 import shutil
 import stat
+import tempfile
+import threading
 import zipfile
 from pathlib import Path
 
@@ -132,6 +134,48 @@ def test_zip_symlink_rejected(release_dir, tmp_path):
         open_package(zp)
 
 
+def _encrypted(data):
+    """Marca o primeiro arquivo como cifrado nos dois cabeçalhos do .zip (bit 0 das opções)."""
+    data[data.find(b"PK\x03\x04") + 6] |= 1
+    data[data.find(b"PK\x01\x02") + 8] |= 1
+
+
+def _damaged(data):
+    start = data.find(b"linux/initrd.img") + len(b"linux/initrd.img")
+    data[start:start + 20] = b"\xff" * 20
+
+
+@pytest.mark.parametrize("damage", [_encrypted, _damaged])
+def test_zip_unreadable(release_dir, tmp_path, monkeypatch, damage):
+    """Guards: security refusal: um .zip que não se lê vira ManifestError e não deixa pasta temporária."""
+    zp = tmp_path / "r.zip"
+    with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in ["manifest.json", "SHA256SUMS", "bfagent.exe", "linux/zImage", "linux/initrd.img",
+                  "linux/fs707dc.dtb"]:
+            z.write(os.path.join(release_dir, n), n)
+    data = bytearray(zp.read_bytes())
+    damage(data)
+    zp.write_bytes(data)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    with pytest.raises(ManifestError, match="ler o pacote"):
+        open_package(str(zp))
+    assert list(scratch.iterdir()) == []
+
+
+def test_manifest_encoding_refused(tmp_path):
+    (tmp_path / "manifest.json").write_bytes(b'{"notes": "\xe9"}')
+    with pytest.raises(ManifestError, match="UTF-8"):
+        open_package(str(tmp_path))
+
+
+def test_missing_file_refused(release_dir):
+    os.remove(os.path.join(release_dir, "linux", "zImage"))
+    with pytest.raises(ManifestError, match="não tem linux/zImage"):
+        open_package(release_dir).verify()
+
+
 def test_not_a_package(tmp_path):
     p = tmp_path / "x.txt"
     p.write_text("oi")
@@ -245,7 +289,7 @@ def run_install(sd, release_dir, corrupt=None, cancel_at=None):
     def report(s):
         steps.append(s)
         if cancel_at and s.stage == "write" and s.done > cancel_at:
-            ins.cancel()
+            ins.cancel_event.set()
     ins = inst.Installer(st, card(), pkg, report)
     return ins, ins.run, steps
 
@@ -333,6 +377,48 @@ def test_verify_card_detects_damage(sd, release_dir):
     assert problems == ["zImage está diferente do que foi preparado (corrompido)."]
 
 
+@pytest.mark.parametrize(("log", "folder", "problem"), [
+    ("APLICADA: zImage 300000", "update.ok", None),
+    ("APLICADA: zImage 300000", None, "confirmar"),
+    ("RECUSADA: zImage diferente", "update.bad", "recusou"),
+    ("", None, "não anotou"),
+])
+def test_verify_card_device_result(sd, release_dir, log, folder, problem):
+    """Guards: recovery: "Tudo certo" só quando o FOSTON anotou que aplicou o que saiu de update/."""
+    run_install(sd, release_dir)[1]()
+    base = Path(sd, "BigFoston")
+    if folder:
+        (base / "update").rename(base / folder)
+    else:
+        shutil.rmtree(base / "update")
+    (base / "update.log").write_text(f"2026-12-24 10:00:00 {log}\n" if log else "", encoding="utf-8")
+    problems = inst.verify_card(DirStorage(sd, card()), card(), lambda s: None)
+    assert len(problems) == (problem is not None)
+    assert problem is None or problem in problems[0]
+
+
+def test_verify_card_older_version_applied(sd, release_dir):
+    """Guards: recovery: o kernel é o mesmo em versões seguidas; só o conjunto dos arquivos diz a versão."""
+    run_install(sd, release_dir)[1]()
+    base = Path(sd, "BigFoston")
+    (base / "update").rename(base / "update.ok")
+    (base / "update.log").write_text("2026-12-24 10:00:00 APLICADA: zImage 300000\n", encoding="utf-8")
+    info = json.loads((base / "install.json").read_text(encoding="utf-8"))
+    info["files"]["initrd.img"] = "0" * 64
+    (base / "install.json").write_text(json.dumps(info), encoding="utf-8")
+    problems = inst.verify_card(DirStorage(sd, card()), card(), lambda s: None)
+    assert len(problems) == 1 and "não é a preparada" in problems[0]
+
+
+def test_verify_card_without_sums(sd, release_dir):
+    run_install(sd, release_dir)[1]()
+    update = Path(sd, "BigFoston", "update")
+    (update / "SHA256SUMS").unlink()
+    (update / "zImage").write_bytes(b"x")
+    problems = inst.verify_card(DirStorage(sd, card()), card(), lambda s: None)
+    assert len(problems) == 2 and "SHA256SUMS" in problems[0] and "zImage" in problems[1]
+
+
 # ------------------------------------------------------------------ backup
 
 def test_backup_bigfoston_and_verify(sd, tmp_path):
@@ -355,6 +441,28 @@ def test_backup_all_and_not_on_card(sd, tmp_path):
         bk.Backup(card(), sd, os.path.join(sd, "BigFoston"), bk.SCOPE_ALL, lambda s: None)
     out = bk.Backup(card(), sd, str(tmp_path), bk.SCOPE_ALL, lambda s: None).run()
     assert "iGO/mapa.fbl" in json.loads(Path(out, "backup.json").read_text(encoding="utf-8"))["files"]
+
+
+@pytest.mark.parametrize("stage", ["write", "verify"])
+def test_backup_cancel_leaves_nothing(sd, tmp_path, stage):
+    from bigfoston_installer.core import backup as bk
+    cancelled = threading.Event()
+    pc = tmp_path / "pc"
+    pc.mkdir()
+    b = bk.Backup(card(), sd, str(pc), bk.SCOPE_ALL, lambda s: s.stage == stage and cancelled.set(), cancelled)
+    with pytest.raises(inst.Cancelled):
+        b.run()
+    assert list(pc.iterdir()) == []
+
+
+def test_backup_failure_leaves_nothing(sd, tmp_path, monkeypatch):
+    from bigfoston_installer.core import backup as bk
+    monkeypatch.setattr(bk, "verify", lambda dest, report: ["mapa.fbl: diferente do original"])
+    pc = tmp_path / "pc"
+    pc.mkdir()
+    with pytest.raises(StorageError, match="não confere"):
+        bk.Backup(card(), sd, str(pc), bk.SCOPE_ALL, lambda s: None).run()
+    assert list(pc.iterdir()) == []
 
 
 def test_remove_from_card_keeps_user_files(sd, release_dir):

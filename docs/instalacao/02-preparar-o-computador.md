@@ -69,7 +69,7 @@ unzip -q BigFoston-OS-FS707DC-0.6.5.zip && cd BigFoston-OS-FS707DC-0.6.5 && sha2
 |---|---|
 | **Instalar BigFoston OS** | primeira instalação: prepara o cartão e mostra os passos no FOSTON |
 | **Atualizar BigFoston OS** | leva uma versão nova (o aparelho aplica sozinho ao ligar) |
-| **Verificar e reparar** | relê o cartão e diz se algum arquivo foi corrompido |
+| **Verificar e reparar** | relê o cartão, diz se algum arquivo foi corrompido e se o FOSTON aplicou ou recusou a versão |
 | **Restaurar o FOSTON original** | como voltar ao Windows CE, por um tempo ou para sempre |
 | **Compatibilidade** | os modelos suportados e como conferir o seu |
 | **Guia do aparelho** | os passos no FOSTON, para consultar sem instalar nada |

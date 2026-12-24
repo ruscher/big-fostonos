@@ -32,7 +32,7 @@ O cartão tocado fica destacado enquanto o dedo está nele; soltar fora não faz
 
 O carregador (`boot.c`) depende do mapa de memória medido no FS-707DC. Antes de instalar o
 Dual Boot, de ligar o início automático e de qualquer início do Linux (toque, contagem ou
-`bfagent.py boot`), o agente confere três valores com `bf_board_check`: o processador (CP15
+`bfagent.py boot`), o agente (0.8.1 em diante) confere três valores com `bf_board_check`: o processador (CP15
 `main_id=0x410fb764`), a plataforma `APOLLO` e o OEM (que começa por `MTK`). Com outro
 processador, plataforma ou OEM, o cartão BigFoston diz "Este aparelho não é um FOSTON
 FS-707DC" e fica indisponível, nada é gravado (o `autostart on` do `bfagent.py` também é

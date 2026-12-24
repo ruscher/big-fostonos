@@ -1,6 +1,6 @@
 /* bgrecv.c - receive one file over a plain TCP connection on the USB network (the
  * device's CPU makes SSH encryption the bottleneck, ~1 MB/s).  Used by
- * tools/big-gps/install-sd.py: copied to /tmp over SSH and run for one transfer.
+ * tools/big-gps/install-sd.py: copied to /run over SSH and run for one transfer.
  *
  *   bgrecv ADDR PORT SIZE DEST
  *

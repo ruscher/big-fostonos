@@ -68,6 +68,4 @@ int bgr_arc_points(bgr_pack_t *p, uint32_t arc, uint32_t *xy, int max);
 const char *bgr_way_name(bgr_pack_t *p, uint32_t way, char *buf, size_t n);   /* name or ref, "" if none */
 uint32_t bgr_way_info(bgr_pack_t *p, uint32_t way);
 
-void bgr_cache_stats(bgr_pack_t *p, unsigned *pages, unsigned *misses);
-
 #endif

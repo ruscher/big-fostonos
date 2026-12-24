@@ -419,6 +419,9 @@ Textos em `src/ui/core/i18n_strings.def`: `X(ID, "chave.estável", "pt-BR", "en"
 O código usa `tr(S_ID)`. A chave estável funciona como *msgid*: um arquivo
 `$BIGFOSTON_DATA/lang/<pt_BR|en|es>.txt` com linhas `chave = texto` sobrescreve
 qualquer texto, preparando o caminho para catálogos estilo gettext.
+Uma linha com `%s`, `%d`… diferentes dos do texto original é ignorada (`tests/test_i18n.c`): o texto
+pode ser formato de `printf`. Um `%` literal se escreve `%%` só onde o texto original também usa
+`%%`: os textos que não são formato aparecem na tela como estão no arquivo.
 
 ## Desempenho e memória
 

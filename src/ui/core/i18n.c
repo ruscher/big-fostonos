@@ -1,5 +1,6 @@
 /* i18n.c — textos embutidos + sobrescrita opcional por catálogo externo. */
 #include "i18n.h"
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,30 @@ static char *trim(char *s)
     return s;
 }
 
+/* a próxima conversão de printf em *s ("%s", "%.1f", "%lu"): início e tamanho; 0 sem mais nenhuma */
+static size_t next_conversion(const char **s)
+{
+    const char *p = *s;
+    while((p = strchr(p, '%')) && p[1] == '%') p += 2;
+    if(!p) return 0;
+    *s = p;
+    size_t n = 1 + strspn(p + 1, "-+ #0123456789.*'$hljztL");
+    return p[n] ? n + 1 : n;
+}
+
+/* os textos são formatos de printf: um catálogo do cartão só vale com as mesmas conversões, na
+ * mesma ordem, do texto embutido */
+static bool same_conversions(const char *a, const char *b)
+{
+    for(;;) {
+        size_t na = next_conversion(&a), nb = next_conversion(&b);
+        if(na != nb || (na && memcmp(a, b, na))) return false;
+        if(!na) return true;
+        a += na;
+        b += nb;
+    }
+}
+
 int i18n_load_catalog(const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -79,6 +104,10 @@ int i18n_load_catalog(const char *path)
         char *k = trim(p), *v = trim(eq + 1);
         for(int i = 0; i < S__COUNT; i++) {
             if(!strcmp(table[i].key, k)) {
+                if(!same_conversions(table[i].s[LANG_PT], v)) {
+                    fprintf(stderr, "bigfoston: %s: \"%s\" ignorado: os %% não são os do texto original\n", path, k);
+                    break;
+                }
                 free(override[i]);
                 override[i] = strdup(v);
                 n++;

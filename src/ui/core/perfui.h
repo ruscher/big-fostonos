@@ -38,7 +38,7 @@ typedef enum { PERF_WHY_NONE, PERF_WHY_VIDEO, PERF_WHY_MANUAL, PERF_WHY_PAD, PER
  *
  * Nos primeiros 15 s de um modo, o que ainda está rodando não pausa: o celular de quem acabou
  * de entrar no carro tem tempo de conectar. Tarefas periódicas do sistema leem
- * /run/bigfoston-quiet (existe enquanto um modo vale). */
+ * /run/bigfoston-quiet (existe enquanto o modo performance vale, por qualquer motivo). */
 perf_mode_t perfui_mode(void);      /* perf_mode_t e as regras: perfpolicy.h */
 
 void       perfui_init(void);

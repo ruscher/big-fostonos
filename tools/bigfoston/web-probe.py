@@ -47,10 +47,8 @@ class Engine:
             rd = args.remote_dir
             shm = "/dev/shm/bfweb-probe"
             cmd = (f"dd if=/dev/zero of={shm} bs={self.w * 2} count={self.h} 2>/dev/null; "
-                   f"cd {rd} && exec /usr/bin/time -v ./bfweb --shm {shm} -w {self.w} -h {self.h} "
-                   f"--data /tmp/bfweb-probe --res {rd}/res {'--js' if args.js else ''} about:blank")
-            # time -v pode não existir na BusyBox: cai para exec simples
-            cmd = cmd.replace("exec /usr/bin/time -v ", "exec ")
+                   f"cd {rd} && exec ./bfweb --shm {shm} -w {self.w} -h {self.h} "
+                   f"--data /run/bfweb-probe --res {rd}/res {'--js' if args.js else ''} about:blank")
             self.p = subprocess.Popen(["ssh", "-o", "BatchMode=yes", args.ssh, cmd],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(args.log, "wb"))
             self.shm = shm

@@ -132,7 +132,6 @@ voltam. 6 alternâncias TV ↔ GPS seguidas:
 
 ## Tarefas periódicas do sistema
 
-`/run/bigfoston-quiet` existe enquanto um modo vale. O relatório "alive" do `S10bigfoston`
-(`firmware/.../init.d/S10bigfoston`) pula a vez enquanto ele existir: são ~6 processos a cada
-10 s, 1,5 % da CPU medido no aparelho. A mudança no script vale a partir da próxima imagem do
-firmware (o rootfs fica na memória interna). O shell já cria o sinalizador.
+`/run/bigfoston-quiet` existe enquanto o modo performance vale, por qualquer motivo. O relatório
+"alive" do `S10bigfoston` (`firmware/.../init.d/S10bigfoston`) pula a vez enquanto ele existir:
+são ~6 processos a cada 10 s, 1,5 % da CPU medido no aparelho.

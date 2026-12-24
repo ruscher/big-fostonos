@@ -38,7 +38,6 @@ int bgm_add(bgm_pack_t *p, const char *path, char *err, size_t errlen);
 void bgm_close(bgm_pack_t *p);
 const bgm_header_t *bgm_header(const bgm_pack_t *p);
 const char *bgm_attribution(const bgm_pack_t *p);
-int bgm_nlevels(const bgm_pack_t *p);
 int bgm_level_zoom(const bgm_pack_t *p, int level);
 int bgm_level_for_zoom(const bgm_pack_t *p, int zoom);  /* highest level with zoom <= zoom */
 

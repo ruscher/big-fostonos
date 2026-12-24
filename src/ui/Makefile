@@ -14,7 +14,7 @@ VARIANT   ?= sim
 JOBS      ?= $(shell nproc 2>/dev/null || echo 2)
 BUILD     := build/$(VARIANT)
 BIN       := $(BUILD)/bigfoston-shell
-VERSION   := 0.6.6
+VERSION   := 0.6.7
 
 LVGL_DIR  := third_party/lvgl
 # LVGL e nanosvg não vão no git: num checkout novo, baixa os dois (SHA-256 conferido) antes de
@@ -232,6 +232,9 @@ test:
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -I. \
 		tests/test_padhold.c -o build/test/test_padhold
 	./build/test/test_padhold
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -I. \
+		tests/test_i18n.c core/i18n.c -o build/test/test_i18n
+	./build/test/test_i18n build/test
 
 run: sim
 	./build/sim/bigfoston-shell

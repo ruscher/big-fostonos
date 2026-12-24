@@ -29,6 +29,5 @@ void webproc_stop(void);                     /* QUIT e espera um pouco; depois S
 bool webproc_running(void);
 void webproc_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 const lv_image_dsc_t *webproc_image(void);
-int  webproc_pid(void);
 long webproc_rss_kb(void);                   /* memória do motor (VmRSS) */
 #endif

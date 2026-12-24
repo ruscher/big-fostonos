@@ -876,10 +876,3 @@ out:
     if(!ok) { free(out->page_off); out->page_off = NULL; out->pages = 0; }
     return ok;
 }
-
-void pdf_free(pdf_text_t *p)
-{
-    free(p->text);
-    free(p->page_off);
-    memset(p, 0, sizeof *p);
-}

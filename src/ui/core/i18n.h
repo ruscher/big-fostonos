@@ -19,7 +19,8 @@ const char *i18n_lang_code(bf_lang_t lang);  /* "pt_BR", "en", "es" */
 const char *i18n_lang_name(bf_lang_t lang);  /* nome nativo */
 bf_lang_t   i18n_lang_from_code(const char *code);
 /* Carrega um catálogo "chave = texto" (uma por linha, # comenta) que
- * sobrescreve os textos do idioma atual. Retorna nº de entradas aplicadas. */
+ * sobrescreve os textos do idioma atual. Uma entrada com conversões de printf diferentes das do
+ * texto embutido é ignorada. Retorna nº de entradas aplicadas. */
 int         i18n_load_catalog(const char *path);
 
 #endif

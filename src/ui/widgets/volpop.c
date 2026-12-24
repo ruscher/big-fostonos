@@ -126,8 +126,6 @@ void volpop_open(int x, int y)
     show(v);
 }
 
-bool volpop_is_open(void) { return panel != NULL; }
-
 void volpop_step(int delta)
 {
     int v = status_provider()->volume_get();

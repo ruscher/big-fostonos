@@ -150,7 +150,6 @@ void bgm_close(bgm_pack_t *p)
 
 const bgm_header_t *bgm_header(const bgm_pack_t *p) { return &p->hdr; }
 const char *bgm_attribution(const bgm_pack_t *p) { return p->attr ? p->attr : ""; }
-int bgm_nlevels(const bgm_pack_t *p) { return (int)p->hdr.nlevels; }
 int bgm_level_zoom(const bgm_pack_t *p, int level) { return p->zoom[level]; }
 
 int bgm_level_for_zoom(const bgm_pack_t *p, int zoom)
