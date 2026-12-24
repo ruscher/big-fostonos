@@ -28,7 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .manifest import AGENT_FILE, ManifestError, Release
-from .package import CHUNK, Package
+from .package import CHUNK, Package, parse_sha256sums
 from .storage import Card, Storage, StorageError
 
 DIR = "BigFoston"
@@ -216,7 +216,7 @@ def verify_card(storage: Storage, card: Card, report: Report) -> list[str]:
         return ["O cartão não tem uma versão do BigFoston OS preparada (install.json)."]
     files = info.get("files", {})
     # o agente anota o resultado no update.log e tira a pasta update/ do lugar; sem ela, a última linha
-    # diz se o sistema preparado (os 16 primeiros dígitos do zImage) chegou à memória interna
+    # diz se foi aplicado, e o SHA256SUMS que ele guarda em update.ok/ diz qual versão foi
     last = st["last_update"] or ""
     on_card = os.path.isdir(os.path.join(base, "update"))
     if on_card and not st["pending_update"]:
@@ -225,8 +225,15 @@ def verify_card(storage: Storage, card: Card, report: Report) -> list[str]:
         problems.append(f"O FOSTON recusou a última atualização: {last}")
     elif not on_card and "APLICADA" not in last:
         problems.append("Falta a pasta update, e o FOSTON não anotou que a aplicou.")
-    elif not on_card and not last.endswith(files.get("zImage", "?")[:16]):
-        problems.append(f"A última versão que o FOSTON aplicou não é a preparada neste cartão: {last}")
+    elif not on_card:
+        try:
+            with open(os.path.join(base, "update.ok", "SHA256SUMS"), encoding="ascii") as f:
+                applied = parse_sha256sums(f.read())
+        except (OSError, ValueError):
+            problems.append("Não dá para confirmar qual versão o FOSTON aplicou: falta update.ok/SHA256SUMS.")
+        else:
+            if applied != {name: sha for name, sha in files.items() if name != AGENT_FILE}:
+                problems.append("A última versão que o FOSTON aplicou não é a preparada neste cartão.")
     for name, sha in files.items():
         if name not in ("bfagent.exe", "zImage", "initrd.img", "fs707dc.dtb"):
             problems.append(f"install.json cita um arquivo desconhecido: {name}")

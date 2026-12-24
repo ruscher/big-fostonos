@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from collections.abc import Callable
 
 import gi
 
@@ -111,7 +112,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.toasts.set_child(self.nav)
         self.set_content(self.toasts)
         self.nav.add(self.home_page())
-        self.cancel_run: threading.Event | None = None     # o preparo em curso; fechar pergunta antes
+        self.cancel_run: Callable[[], None] | None = None  # o preparo em curso; fechar pergunta antes
         self.installer: inst.Installer | None = None
         self.quitting = False
         self.connect("close-request", self.on_close_request)
@@ -137,7 +138,8 @@ class InstallerWindow(Adw.ApplicationWindow):
         if self.finishing():
             self.toast(_("O cartão está sendo finalizado: espere terminar para fechar."))
             return True
-        if self.get_visible_dialog():          # a libadwaita fecha o aviso aberto; não empilhe outro
+        # com um aviso aberto, a libadwaita só fecha esse aviso: não empilhe outro
+        if self.quitting or self.get_visible_dialog():
             return True
         d = Adw.AlertDialog(heading=_("Cancelar e fechar?"),
                             body=_("O cartão ainda está sendo preparado. Cancelar deixa o cartão como estava."))
@@ -147,13 +149,10 @@ class InstallerWindow(Adw.ApplicationWindow):
         d.set_close_response("wait")
 
         def resp(_d, rid):
-            if rid != "quit":
+            if rid != "quit" or not self.cancel_run:
                 return
-            self.quitting = True
-            if self.cancel_run:
-                self.cancel_run.set()
-            else:
-                self.end_run()
+            self.quitting = not self.finishing()
+            self.cancel_run()
         d.connect("response", resp)
         d.present(self)
         return True
@@ -164,6 +163,8 @@ class InstallerWindow(Adw.ApplicationWindow):
     def end_run(self):
         """O preparo acabou: a janela que esperava por ele para fechar fecha agora."""
         self.cancel_run = self.installer = None
+        if dialog := self.get_visible_dialog():
+            dialog.close()                     # a pergunta de cancelar já não vale
         if self.quitting:
             self.set_package(None)
             self.destroy()                     # close() só fecharia o aviso, se ele ainda estiver saindo
@@ -771,6 +772,8 @@ class InstallerWindow(Adw.ApplicationWindow):
             buf.insert(buf.get_end_iter(), line + "\n")
 
         def on_step(step):
+            if cancelled.is_set() and not self.finishing():
+                return False
             now = time.monotonic()
             if step.stage != t0["stage"]:
                 t0.update(t=now, stage=step.stage)
@@ -808,6 +811,8 @@ class InstallerWindow(Adw.ApplicationWindow):
                 self.toast(_("Não dá para cancelar agora: o cartão está sendo finalizado."))
             else:
                 cancelled.set()
+                page.next_button.set_sensitive(False)
+                stage.set_text(_("Cancelando..."))
                 log(_("Cancelamento pedido"))
         cancel_handler = page.next_button.connect("clicked", cancel)
 
@@ -825,6 +830,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             return info
 
         def done(info):
+            self.quitting = False             # o cancelamento chegou tarde: mostre que o cartão mudou
             log(_("Cartão preparado, conferido e ejetado"))
             self.push(self.guide_page(GUIDE_INSTALL if s.mode == "install" else GUIDE_UPDATE, final=True))
             self.end_run()
@@ -845,7 +851,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             stage.set_text(_("Não foi possível preparar o cartão"))
             log(f"ERRO: {e}")
             self.error(_("Não foi possível preparar o cartão"), e)
-        self.cancel_run = cancelled
+        self.cancel_run = cancel
         run_bg(work, done, fail)
         return page
 

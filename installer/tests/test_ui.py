@@ -304,14 +304,28 @@ def test_close_while_preparing(checking_backup):
     assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
     w.close()                                               # o X de novo só fecha o aviso, como o Esc
     assert wait_for(lambda: w.get_visible_dialog() is None)
-    assert w.get_mapped() and not w.cancel_run.is_set()
+    assert w.get_mapped() and not w.quitting
     w.close()
     assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
     w.get_visible_dialog().emit("response", "quit")
-    assert w.get_mapped() and w.cancel_run.is_set()
+    assert w.get_mapped() and w.quitting and not top(w).next_button.get_sensitive()
     go_on.set()
     assert wait_for(lambda: not w.get_mapped())
     assert untouched(sd, pc)
+
+
+def test_finished_behind_the_question(checking_backup):
+    """Guards: recovery: o cartão que ficou pronto com a pergunta aberta termina no guia, não fecha como cancelado."""
+    w, sd, _pc, go_on = checking_backup
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    question = w.get_visible_dialog()
+    go_on.set()
+    assert wait_for(lambda: top(w).kind == "guide", 40)
+    question.emit("response", "quit")
+    pump()
+    assert w.get_mapped() and w.get_visible_dialog() is None
+    assert os.path.isdir(os.path.join(sd, "BigFoston", "update"))
 
 
 def test_card_removed_after_choice(win, release_dir):

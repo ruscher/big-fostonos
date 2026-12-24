@@ -378,9 +378,8 @@ def test_verify_card_detects_damage(sd, release_dir):
 
 
 @pytest.mark.parametrize(("log", "folder", "problem"), [
-    ("APLICADA: zImage 300000, initrd.img 700000, fs707dc.dtb 3000 bytes; zImage {zImage}", "update.ok", None),
-    ("APLICADA: zImage 300000, initrd.img 700000, fs707dc.dtb 3000 bytes; zImage deadbeefdeadbeef", "update.ok",
-     "não é a preparada"),
+    ("APLICADA: zImage 300000", "update.ok", None),
+    ("APLICADA: zImage 300000", None, "confirmar"),
     ("RECUSADA: zImage diferente", "update.bad", "recusou"),
     ("", None, "não anotou"),
 ])
@@ -388,16 +387,27 @@ def test_verify_card_device_result(sd, release_dir, log, folder, problem):
     """Guards: recovery: "Tudo certo" só quando o FOSTON anotou que aplicou o que saiu de update/."""
     run_install(sd, release_dir)[1]()
     base = Path(sd, "BigFoston")
-    prepared = json.loads((base / "install.json").read_text(encoding="utf-8"))["files"]
-    log = log.replace("{zImage}", prepared["zImage"][:16])
     if folder:
         (base / "update").rename(base / folder)
-        (base / "update.log").write_text(f"2026-12-24 10:00:00 {log}\n", encoding="utf-8")
     else:
         shutil.rmtree(base / "update")
+    (base / "update.log").write_text(f"2026-12-24 10:00:00 {log}\n" if log else "", encoding="utf-8")
     problems = inst.verify_card(DirStorage(sd, card()), card(), lambda s: None)
     assert len(problems) == (problem is not None)
     assert problem is None or problem in problems[0]
+
+
+def test_verify_card_older_version_applied(sd, release_dir):
+    """Guards: recovery: o kernel é o mesmo em versões seguidas; só o conjunto dos arquivos diz a versão."""
+    run_install(sd, release_dir)[1]()
+    base = Path(sd, "BigFoston")
+    (base / "update").rename(base / "update.ok")
+    (base / "update.log").write_text("2026-12-24 10:00:00 APLICADA: zImage 300000\n", encoding="utf-8")
+    info = json.loads((base / "install.json").read_text(encoding="utf-8"))
+    info["files"]["initrd.img"] = "0" * 64
+    (base / "install.json").write_text(json.dumps(info), encoding="utf-8")
+    problems = inst.verify_card(DirStorage(sd, card()), card(), lambda s: None)
+    assert len(problems) == 1 and "não é a preparada" in problems[0]
 
 
 def test_verify_card_without_sums(sd, release_dir):
