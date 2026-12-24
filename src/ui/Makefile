@@ -232,6 +232,9 @@ test:
 	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -I. \
 		tests/test_padhold.c -o build/test/test_padhold
 	./build/test/test_padhold
+	$(HOST_CC) -std=gnu11 -Wall -Wextra -Werror -fsanitize=address,undefined -g -I. \
+		tests/test_i18n.c core/i18n.c -o build/test/test_i18n
+	./build/test/test_i18n build/test
 
 run: sim
 	./build/sim/bigfoston-shell
