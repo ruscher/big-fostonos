@@ -42,7 +42,7 @@ framebuffer é memória lenta.
 
 ## Testes automáticos
 
-**Capturas.** `make -C src/ui screenshots` gera 192 imagens, com 0 falhas no teste de teclado e de
+**Capturas.** `make -C src/ui screenshots` gera 193 imagens, com 0 falhas no teste de teclado e de
 controle. Para os jogos:
 
 | Capturas | Conteúdo |
@@ -111,8 +111,8 @@ a interface. Ao fechar, o jogo volta com a tela completa e continua pausado.
 
 ## Pendente
 
-- **Teste com o dedo e com o controle**, pelo roteiro acima. Toda a medição foi feita com toques e
-  botões injetados e com o piloto automático.
-- **`webremote.c`.** O modo tela cheia tinha o mesmo erro de mapeamento do framebuffer que os jogos
-  (a imagem deslocada 24 px). Foi corrigido do mesmo jeito, mas não foi testado com uma sessão
-  remota de verdade.
+Nada. Os três jogos foram testados no aparelho com o dedo e com o controle, pelo roteiro acima.
+
+O modo tela cheia do `webremote.c` tinha o mesmo erro de mapeamento do framebuffer que os jogos: a
+imagem descia 24 px. Depois da correção, foi testado com o `bfweb-pc.py` e um vídeo 16:9 em tela
+cheia: as faixas pretas ficaram iguais, 14 px em cima e 14 px embaixo.

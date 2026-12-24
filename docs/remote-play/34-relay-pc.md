@@ -79,6 +79,52 @@ registro do serviço; os endereços viram arquivo e linha com
 [big-remote-play](https://github.com/ruscher/big-remote-play) (tela privada e Sunshine na GPU
 principal).
 
+## Correção de 29/11/2026: um tranco a cada 10 s
+
+Medido com um vídeo de teste (`testsrc2` do ffmpeg, 1920×1080 a 60 qps) no monitor transmitido. A
+imagem desenhada ficava em 43 qps (300 KB/s), com o bfrp a 91–100 % da CPU. Mais ou menos a cada
+10 s, um quadro levava de 100 a 230 ms.
+
+### O que foi descartado
+
+| Suspeito | Como foi descartado |
+|---|---|
+| Rede USB | Um ping a cada 10 ms durante o tranco ficou abaixo de 2,8 ms, sem perda. Nenhum tamanho de pacote, de 400 a 1472 bytes, ficava preso. |
+| PC | Com marcas de tempo no relay, o quadro decodificava no ritmo e saía para o socket em menos de 1 ms. A confirmação do FOSTON é que voltava tarde. |
+| Tamanho do quadro | Os quadros atrasados tinham de 0 a 10 KB. |
+| Som | A escrita no `/dev/dsp` não bloqueia e, se o buffer está cheio, descarta. |
+| Memória | Nenhuma falha de página e nenhuma recuperação de memória. |
+| ACK atrasado do TCP | O FOSTON confirmava tarde (3.464 `DelayedACKLost`), e as 221 retransmissões do PC eram todas duplicadas (`dsack_dups`). Isso era consequência: com `TCP_QUICKACK`, os trancos continuaram. |
+| `uevent` do `bigfoston-sd` | O driver de carga avisa o kernel a cada 10 s (`power_supply_changed`). Com o `uevent` pausado, os trancos continuaram. |
+
+### A causa
+
+Marcas de tempo no bfrp mostraram que o quadro chegava na hora, mas o `on_video` levava de 70 a
+160 ms. Nesse tempo, até mandar a confirmação de 5 bytes chegava a levar 30–60 ms, ou seja, o bfrp
+estava perdendo a CPU. Amostrando a CPU a cada 100 ms, aparecia a cada 10 s exatos uma janela de
+~200 ms com 6 a 7 ticks no kernel.
+
+Era o relatório `alive` do `S10bigfoston`. A cada 10 s ele roda cerca de 6 processos (`cat`,
+`grep | tr | cut`, `cut`) e escreve uma linha no registro do kernel. No ARM11, isso dá ~150 ms de
+CPU. O bfrp roda com nice 5 e esses processos com nice 0, então, com a CPU saturada, cada relatório
+vira um tranco no vídeo. O script já pulava a vez quando existe `/run/bigfoston-quiet`, mas esse
+arquivo só era criado nos modos TV e GPS.
+
+### A correção
+
+`core/perfui.c` cria `/run/bigfoston-quiet` sempre que o modo performance vale, por qualquer motivo
+(Big Remote Play, vídeo do Internet, TV, GPS, manual). Ao sair, o arquivo some em ~5 s e o relatório
+volta.
+
+| Intervalo entre quadros desenhados, 50 s de movimento | Mediana | p95 | Pior |
+|---|---|---|---|
+| Antes | 22–23 ms | 25–30 ms | 100–230 ms a cada ~10 s |
+| Depois | 22–23 ms | 25–30 ms | 32–68 ms |
+
+Com o vídeo de teste mais pesado (ruído na tela inteira, 450 KB/s), o FOSTON é o limite. Ele gasta
+12 ms descompactando e 20 ms desenhando cada quadro, então a imagem fica em ~28 qps. O relay
+acompanha esse ritmo sem acumular atraso, então um buffer contra o tremido só acrescentaria latência.
+
 ## Desempenho
 
 O controle Bluetooth passou para o HID do kernel (`UserspaceHID=false`): o `bluetoothd` caiu de 20 %
