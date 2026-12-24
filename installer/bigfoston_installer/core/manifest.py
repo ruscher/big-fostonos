@@ -74,7 +74,7 @@ def _entry(obj, name_expected=None) -> FileEntry:
     if not isinstance(obj, dict):
         raise ManifestError("manifesto: entrada de arquivo inválida")
     name, sha, size = obj.get("file"), obj.get("sha256"), obj.get("size")
-    if name not in MAX_SIZE:
+    if not isinstance(name, str) or name not in MAX_SIZE:
         raise ManifestError(f"manifesto: arquivo não permitido: {name!r}")
     if name_expected is not None and name != name_expected:
         raise ManifestError(f"manifesto: esperado {name_expected}, veio {name!r}")

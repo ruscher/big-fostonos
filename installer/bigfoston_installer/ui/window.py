@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import os
+import threading
 import time
 
 import gi
@@ -22,7 +23,7 @@ from ..core import install as inst
 from ..core.manifest import load_devices
 from ..core.package import open_package
 from ..core.storage import Storage, blockers, warnings
-from .common import STATE_TEXT, Page, _, data_path, human_size, label, picture, run_bg, status_icon
+from .common import STATE_TEXT, Page, _, action_row, data_path, human_size, label, picture, run_bg, status_icon
 
 GITHUB = "https://github.com/ruscher/big-fostonos"
 ISSUES = GITHUB + "/issues/new"
@@ -110,11 +111,13 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.toasts.set_child(self.nav)
         self.set_content(self.toasts)
         self.nav.add(self.home_page())
+        self.writing = False           # o cartão está sendo gravado: fechar pergunta antes
+        self.connect("close-request", self.on_close_request)
 
     # ------------------------------------------------------------ utilidades
 
     def toast(self, text: str):
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=4))
+        self.toasts.add_toast(Adw.Toast(use_markup=False, title=text, timeout=4))
 
     def error(self, heading: str, err):
         msg = str(err) or err.__class__.__name__
@@ -124,6 +127,35 @@ class InstallerWindow(Adw.ApplicationWindow):
 
     def open_uri(self, uri: str):
         Gtk.UriLauncher(uri=uri).launch(self, None, None, None)
+
+    def on_close_request(self, *_a) -> bool:
+        if not self.writing:
+            self.set_package(None)
+            return False
+        d = Adw.AlertDialog(heading=_("O cartão está sendo gravado"),
+                            body=_("Fechar agora interrompe a gravação e deixa o cartão incompleto."))
+        d.add_response("wait", _("Continuar gravando"))
+        d.add_response("close", _("Fechar mesmo assim"))
+        d.set_response_appearance("close", Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def resp(_d, rid):
+            if rid == "close":
+                self.writing = False
+                self.close()
+        d.connect("response", resp)
+        d.present(self)
+        return True
+
+    def set_package(self, package):
+        """Troca o pacote escolhido e apaga a pasta temporária do anterior."""
+        old, self.state.package = self.state.package, package
+        if old and old is not package:
+            old.close()
+
+    def start_flow(self, mode: str):
+        self.set_package(None)
+        self.state = State()
+        self.state.mode = mode
 
     def push(self, page):
         self.nav.push(page)
@@ -203,18 +235,15 @@ class InstallerWindow(Adw.ApplicationWindow):
     # ------------------------------------------------------------ fluxos
 
     def start_install(self):
-        self.state = State()
-        self.state.mode = "install"
+        self.start_flow("install")
         self.push(self.terms_page())
 
     def start_update(self):
-        self.state = State()
-        self.state.mode = "update"
+        self.start_flow("update")
         self.push(self.version_page())
 
     def start_repair(self):
-        self.state = State()
-        self.state.mode = "repair"
+        self.start_flow("repair")
         self.push(self.card_page())
 
     def start_restore(self):
@@ -235,7 +264,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             page.next_button.set_sensitive(all(c.get_active() for c in checks))
         for text in CONFIRMS:
             c = Gtk.CheckButton()
-            row = Adw.ActionRow(title=text, activatable_widget=c)
+            row = action_row(title=text, activatable_widget=c)
             row.set_title_lines(0)
             row.add_prefix(c)
             c.connect("toggled", changed)
@@ -295,7 +324,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             if dev.installable:
                 facts.append((_("Cartão SD"), _("FAT32; testados no aparelho: 2 GB (SD) e 32 GB (SDHC)")))
             for t, v in facts:
-                r = Adw.ActionRow(title=t, subtitle=v)
+                r = action_row(title=t, subtitle=v)
                 r.set_subtitle_lines(0)
                 g.add(r)
             page.add(g)
@@ -312,7 +341,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                      (_("Bateria carregada ou fonte"), _("Não desligue o aparelho enquanto ele grava a memória "
                                                          "interna.")),
                      (_("Uns 15 minutos"), _("Sem usar o GPS para navegar durante a instalação."))):
-            r = Adw.ActionRow(title=t, subtitle=s)
+            r = action_row(title=t, subtitle=s)
             r.set_subtitle_lines(0)
             r.add_prefix(Gtk.Image(icon_name="object-select-symbolic"))
             need.add(r)
@@ -332,7 +361,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         dl.connect("clicked", lambda *_: self.open_uri(RELEASES))
         page.add(dl)
         group = Adw.PreferencesGroup()
-        row = Adw.ActionRow(title=_("Arquivo da versão"), subtitle=_("Nenhum escolhido"), activatable=True)
+        row = action_row(title=_("Arquivo da versão"), subtitle=_("Nenhum escolhido"), activatable=True)
         row.add_prefix(Gtk.Image(icon_name="package-x-generic-symbolic"))
         pick = Gtk.Button(label=_("Escolher..."), valign=Gtk.Align.CENTER)
         row.add_suffix(pick)
@@ -348,7 +377,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         def show(pkg):
             spinner.stop()
             spinner.set_visible(False)
-            self.state.package = pkg
+            self.set_package(pkg)
             r = pkg.release
             row.set_subtitle(os.path.basename(pkg.source))
             for x in rows:
@@ -361,11 +390,11 @@ class InstallerWindow(Adw.ApplicationWindow):
                          (_("Aparelho"), dev.name if dev else r.device), (_("Agente do Windows CE"), r.agent_version),
                          (_("Tamanho"), human_size(r.total_size)),
                          (_("Integridade"), _("SHA-256 de todos os arquivos conferido"))):
-                x = Adw.ActionRow(title=t, subtitle=v)
+                x = action_row(title=t, subtitle=v)
                 info.add(x)
                 rows.append(x)
             if r.notes:
-                x = Adw.ActionRow(title=_("Notas"), subtitle=r.notes)
+                x = action_row(title=_("Notas"), subtitle=r.notes)
                 x.set_subtitle_lines(0)
                 info.add(x)
                 rows.append(x)
@@ -379,7 +408,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         def fail(e):
             spinner.stop()
             spinner.set_visible(False)
-            self.state.package = None
+            self.set_package(None)
             page.next_button.set_sensitive(False)
             self.error(_("Pacote inválido"), e)
 
@@ -389,7 +418,11 @@ class InstallerWindow(Adw.ApplicationWindow):
 
             def work():
                 pkg = open_package(path)
-                pkg.verify()
+                try:
+                    pkg.verify()
+                except Exception:
+                    pkg.close()
+                    raise
                 return pkg
             run_bg(work, show, fail)
 
@@ -459,7 +492,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             else:
                 first = c
                 c.set_active(True)
-            row = Adw.ActionRow(title=title, subtitle=desc, activatable_widget=c)
+            row = action_row(title=title, subtitle=desc, activatable_widget=c)
             row.set_subtitle_lines(0)
             row.add_prefix(c)
             row.add_suffix(Gtk.Image(icon_name=icon, pixel_size=24))
@@ -495,6 +528,10 @@ class InstallerWindow(Adw.ApplicationWindow):
                 page.next_button.set_sensitive(True)
 
         def fill(cards):
+            # o cartão ejetado ou tirado depois da escolha não apaga a escolha das páginas seguintes:
+            # quem grava confere o cartão de novo (same_card)
+            if self.nav.get_visible_page() is not page:
+                return
             for g, r in rows:
                 g.remove(r)
             rows.clear()
@@ -510,7 +547,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                 if c.has_bigfoston:
                     sub.append(_("já tem BigFoston"))
                 if why:
-                    r = Adw.ActionRow(title=title, subtitle=" · ".join(sub) + "\n" + "; ".join(why))
+                    r = action_row(title=title, subtitle=" · ".join(sub) + "\n" + "; ".join(why))
                     r.set_subtitle_lines(0)
                     r.add_prefix(Gtk.Image(icon_name="action-unavailable-symbolic"))
                     bad.add(r)
@@ -522,7 +559,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                     chk.set_group(group_check)
                 else:
                     group_check = chk
-                r = Adw.ActionRow(title=title, subtitle=" · ".join(sub), activatable_widget=chk)
+                r = action_row(title=title, subtitle=" · ".join(sub), activatable_widget=chk)
                 r.set_subtitle_lines(0)
                 r.add_prefix(chk)
                 if c.free >= 0:
@@ -539,7 +576,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                 if prev and prev.key == c.key:
                     chk.set_active(True)
             if not n_good:
-                r = Adw.ActionRow(title=_("Nenhum cartão encontrado"),
+                r = action_row(title=_("Nenhum cartão encontrado"),
                                   subtitle=_("Coloque o cartão SD no leitor. Ele aparece aqui sozinho."))
                 r.add_prefix(Gtk.Image(icon_name="media-flash-symbolic"))
                 good.add(r)
@@ -553,7 +590,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         if self.storage:
             sub = self.storage.watch(lambda: GLib.timeout_add(600, lambda: (reload(), False)[1]))
             page.connect("unrealize", lambda *_: self.storage.unwatch(sub))
-        reload()
+        page.connect("showing", reload)
         return page
 
     def assist_dialog(self, fill):
@@ -609,7 +646,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         scope = Adw.ComboRow(title=_("O que copiar"), model=Gtk.StringList.new(
             [_("A pasta BigFoston (rápido)"), _("O cartão inteiro (mapas e tudo)")]))
         g.add(scope)
-        dest = Adw.ActionRow(title=_("Destino"), subtitle=self.state.backup_dest, activatable=True)
+        dest = action_row(title=_("Destino"), subtitle=self.state.backup_dest, activatable=True)
         dest.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
         g.add(dest)
         page.add(g)
@@ -648,14 +685,14 @@ class InstallerWindow(Adw.ApplicationWindow):
                      (_("Cartão"), f"{s.card.title} — {s.card.device} ({human_size(s.card.size)})"),
                      (_("Espaço usado"), human_size(r.total_size)),
                      (_("Backup"), (_("sim") + " → " + s.backup_dest) if s.do_backup else _("não"))):
-            x = Adw.ActionRow(title=t, subtitle=v)
+            x = action_row(title=t, subtitle=v)
             x.set_subtitle_lines(0)
             g.add(x)
         page.add(g)
         will = Adw.PreferencesGroup(title=_("No cartão"))
         for t in (_("Grava a pasta BigFoston/update com o sistema e confere cada arquivo"),
                   _("Grava o agente BigFoston/bfagent.exe (o anterior fica como bfagent.exe.old)")):
-            x = Adw.ActionRow(title=t)
+            x = action_row(title=t)
             x.set_title_lines(0)
             x.add_prefix(Gtk.Image(icon_name="object-select-symbolic"))
             will.add(x)
@@ -665,7 +702,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                   _("Gravar o firmware, o bootloader ou o Windows CE"),
                   _("Mudar o aparelho agora: a memória interna só é gravada quando você tocar em “Instalar o "
                     "Dual Boot” no FOSTON, e o caminho da navegação só muda quando você mesmo o trocar")):
-            x = Adw.ActionRow(title=t)
+            x = action_row(title=t)
             x.set_title_lines(0)
             x.add_prefix(Gtk.Image(icon_name="window-close-symbolic"))
             wont.add(x)
@@ -702,7 +739,8 @@ class InstallerWindow(Adw.ApplicationWindow):
         exp.set_child(sc)
         page.add(exp)
         t0 = {"t": time.monotonic(), "stage": None, "last": 0.0}
-        job = {"obj": None}
+        cancelled = threading.Event()  # um só pedido para o backup e a gravação
+        job = {"installer": None}
 
         def log(text):
             line = time.strftime("%H:%M:%S ") + text
@@ -743,32 +781,35 @@ class InstallerWindow(Adw.ApplicationWindow):
             GLib.idle_add(on_step, step)
 
         def cancel(*_a):
-            if job["obj"] and not job["obj"].cancel():
+            if job["installer"] and job["installer"].committing:
                 self.toast(_("Não dá para cancelar agora: o cartão está sendo finalizado."))
             else:
+                cancelled.set()
                 log(_("Cancelamento pedido"))
-        page.next_button.connect("clicked", cancel)
+        cancel_handler = page.next_button.connect("clicked", cancel)
 
         def work():
             if s.do_backup:
-                mount = self.storage.mount(s.card)
+                mount = self.storage.mount(self.storage.same_card(s.card))
                 os.makedirs(s.backup_dest, exist_ok=True)
-                b = bk.Backup(s.card, mount, s.backup_dest, s.backup_scope, report)
-                job["obj"] = b
+                b = bk.Backup(s.card, mount, s.backup_dest, s.backup_scope, report, cancelled)
                 s.backup_done = b.run()
                 GLib.idle_add(log, _("Backup em ") + s.backup_done)
-            ins = inst.Installer(self.storage, s.card, s.package, report)
-            job["obj"] = ins
+            ins = inst.Installer(self.storage, s.card, s.package, report, cancelled)
+            job["installer"] = ins
             info = ins.run()
             self.storage.eject(ins.card)
             return info
 
         def done(info):
+            self.writing = False
             log(_("Cartão preparado, conferido e ejetado"))
             self.push(self.guide_page(GUIDE_INSTALL if s.mode == "install" else GUIDE_UPDATE, final=True))
 
         def fail(e):
+            self.writing = False
             page.set_can_pop(True)
+            page.next_button.disconnect(cancel_handler)
             page.next_button.set_label(_("Voltar"))
             page.next_button.set_sensitive(True)
             page.next_button.connect("clicked", lambda *_: self.nav.pop())
@@ -779,6 +820,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             stage.set_text(_("Não foi possível preparar o cartão"))
             log(f"ERRO: {e}")
             self.error(_("Não foi possível preparar o cartão"), e)
+        self.writing = True
         run_bg(work, done, fail)
         return page
 
@@ -822,12 +864,12 @@ class InstallerWindow(Adw.ApplicationWindow):
         page.add(sp)
         g = Adw.PreferencesGroup()
         if s.backup_done:
-            r = Adw.ActionRow(title=_("Backup"), subtitle=s.backup_done, activatable=True)
+            r = action_row(title=_("Backup"), subtitle=s.backup_done, activatable=True)
             r.add_suffix(Gtk.Image(icon_name="folder-open-symbolic"))
             r.connect("activated", lambda *_: Gtk.FileLauncher(file=Gio.File.new_for_path(s.backup_done))
                       .launch(self, None, None, None))
             g.add(r)
-        rep = Adw.ActionRow(title=_("Salvar relatório"), activatable=True)
+        rep = action_row(title=_("Salvar relatório"), activatable=True)
         rep.add_suffix(Gtk.Image(icon_name="document-save-symbolic"))
         rep.connect("activated", lambda *_: self.save_report())
         g.add(rep)
@@ -875,7 +917,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                      _("sim (o FOSTON aplica ao ligar)") if st["pending_update"] else _("não")),
                     (_("Último resultado no aparelho"), st["last_update"] or "—")]
             for t, v in rows:
-                r = Adw.ActionRow(title=t, subtitle=v)
+                r = action_row(title=t, subtitle=v)
                 r.set_subtitle_lines(0)
                 result.add(r)
             if prep and not problems:
@@ -884,7 +926,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             else:
                 msg = "\n".join(problems) if problems else _("Não há uma versão preparada neste cartão.")
                 page.add(Adw.StatusPage(icon_name="dialog-warning-symbolic", title=_("Problemas encontrados"),
-                                        description=msg))
+                                        description=GLib.markup_escape_text(msg)))
                 b = Gtk.Button(label=_("Preparar o cartão de novo"), halign=Gtk.Align.CENTER)
                 b.add_css_class("suggested-action")
                 b.add_css_class("pill")

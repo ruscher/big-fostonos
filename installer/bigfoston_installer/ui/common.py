@@ -71,6 +71,11 @@ def label(text: str, css: tuple[str, ...] = (), wrap=True, xalign=0.0, markup=Fa
     return lb
 
 
+def action_row(**props) -> Adw.ActionRow:
+    """Linha de texto puro: o rótulo do cartão e as notas do pacote podem ter "&" e "<"."""
+    return Adw.ActionRow(use_markup=False, **props)
+
+
 class Page(Adw.NavigationPage):
     """Página com cabeçalho, conteúdo rolável e uma barra embaixo com o botão principal."""
 

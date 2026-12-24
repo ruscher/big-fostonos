@@ -5,6 +5,7 @@ $BF_SHOTS (se definido). Rodar com:  xvfb-run -a python3 -m pytest installer/tes
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import os
+import threading
 import time
 
 import pytest
@@ -233,6 +234,82 @@ def test_install_flow(win, release_dir, tmp_path):
     pump()
     assert top(w).kind == "done"
     shot(w, "12-concluido")
+
+
+def press(w, kind):
+    top(w).next_button.emit("clicked")
+    assert wait_for(lambda: top(w).kind == kind), (top(w).kind, kind)
+
+
+def to_summary(w, release_dir):
+    """Atualizar com o pacote já aberto, até o resumo."""
+    w.start_update()
+    w.set_package(open_package(release_dir))
+    w.nav.pop()
+    w.push(w.version_page())
+    press(w, "card")
+    assert wait_for(lambda: len(find_all(top(w), lambda x: isinstance(x, Gtk.CheckButton))) == 1)
+    find_all(top(w), lambda x: isinstance(x, Gtk.CheckButton))[0].set_active(True)
+    press(w, "backup")
+    press(w, "summary")
+
+
+def confirm(w):
+    top(w).next_button.emit("clicked")
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.get_visible_dialog().emit("response", "go")
+    w.get_visible_dialog().close()
+
+
+def test_cancel_while_checking_backup(win, release_dir, monkeypatch):
+    """Guards: recovery: Cancelar na conferência do backup não deixa gravar o cartão."""
+    from bigfoston_installer.core import backup as bk
+    w, _st, sd = win
+    checking, go_on = threading.Event(), threading.Event()
+    real = bk.verify
+
+    def slow_verify(dest, report=None):
+        checking.set()
+        go_on.wait(20)
+        return real(dest, report)
+    monkeypatch.setattr(bk, "verify", slow_verify)
+    to_summary(w, release_dir)
+    w.state.backup_dest = os.path.join(os.path.dirname(sd), "pc")
+    confirm(w)
+    assert wait_for(checking.is_set)
+    page = top(w)
+    page.next_button.emit("clicked")
+    go_on.set()
+    assert wait_for(page.get_can_pop)
+    assert not os.path.exists(os.path.join(sd, "BigFoston", "update"))
+    assert not w.writing
+
+
+def test_card_removed_after_choice(win, release_dir):
+    """O cartão tirado no resumo vira um erro que se entende, e "&" num rótulo aparece na linha."""
+    w, st, _sd = win
+    st.cards[0].label = "A & B <c>"
+    st.watch = lambda cb: setattr(st, "changed", cb) or 1
+    to_summary(w, release_dir)
+    card_page = w.nav.get_previous_page(w.nav.get_previous_page(top(w)))
+    assert find(card_page, lambda x: isinstance(x, Gtk.Label) and "A & B <c>" in x.get_text())
+    st.cards = st.cards[1:]
+    st.changed()
+    pump(1.0)
+    assert w.state.card.label == "A & B <c>"
+    confirm(w)
+    page = top(w)
+    assert wait_for(page.get_can_pop)
+    assert "removido" in w.get_visible_dialog().get_body()
+
+
+def test_close_while_writing_asks(win):
+    w, _st, _sd = win
+    w.writing = True
+    w.close()
+    pump()
+    assert w.get_mapped() and isinstance(w.get_visible_dialog(), Adw.AlertDialog)
+    w.writing = False
 
 
 def test_repair_and_restore(win, release_dir):

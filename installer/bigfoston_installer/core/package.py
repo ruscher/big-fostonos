@@ -15,6 +15,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -65,7 +66,10 @@ class Package:
         done = 0
         for f in self.release.files:
             p = self.path(f.name)
-            st = os.lstat(p)
+            try:
+                st = os.lstat(p)
+            except FileNotFoundError:
+                raise ManifestError(f"o pacote não tem {f.name}") from None
             if not stat.S_ISREG(st.st_mode):
                 raise ManifestError(f"{f.name}: não é um arquivo comum")
             if st.st_size != f.size:
@@ -99,8 +103,12 @@ def _read_manifest(root: str) -> Release:
         raise ManifestError("o pacote não tem manifest.json")
     if os.path.getsize(p) > 64 << 10:
         raise ManifestError("manifest.json grande demais")
-    with open(p, encoding="utf-8") as f:
-        return parse_manifest(f.read())
+    try:
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+    except UnicodeDecodeError:
+        raise ManifestError("manifest.json ilegível: não está em UTF-8") from None
+    return parse_manifest(text)
 
 
 def _extract_zip(path: str) -> str:
@@ -138,7 +146,8 @@ def _extract_zip(path: str) -> str:
                             raise ManifestError(f"{name}: tamanho diferente do declarado no .zip")
                         out.write(chunk)
         return tmp
-    except (zipfile.BadZipFile, OSError) as e:
+    # zlib.error e EOFError: dados danificados; RuntimeError: arquivo com senha ou compressão sem suporte
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, OSError) as e:
         shutil.rmtree(tmp, ignore_errors=True)
         raise ManifestError(f"não foi possível ler o pacote: {e}") from None
     except ManifestError:
