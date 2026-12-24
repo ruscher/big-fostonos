@@ -378,7 +378,9 @@ def test_verify_card_detects_damage(sd, release_dir):
 
 
 @pytest.mark.parametrize(("log", "folder", "problem"), [
-    ("APLICADA: zImage 300000", "update.ok", None),
+    ("APLICADA: zImage 300000, initrd.img 700000, fs707dc.dtb 3000 bytes; zImage {zImage}", "update.ok", None),
+    ("APLICADA: zImage 300000, initrd.img 700000, fs707dc.dtb 3000 bytes; zImage deadbeefdeadbeef", "update.ok",
+     "não é a preparada"),
     ("RECUSADA: zImage diferente", "update.bad", "recusou"),
     ("", None, "não anotou"),
 ])
@@ -386,6 +388,8 @@ def test_verify_card_device_result(sd, release_dir, log, folder, problem):
     """Guards: recovery: "Tudo certo" só quando o FOSTON anotou que aplicou o que saiu de update/."""
     run_install(sd, release_dir)[1]()
     base = Path(sd, "BigFoston")
+    prepared = json.loads((base / "install.json").read_text(encoding="utf-8"))["files"]
+    log = log.replace("{zImage}", prepared["zImage"][:16])
     if folder:
         (base / "update").rename(base / folder)
         (base / "update.log").write_text(f"2026-12-24 10:00:00 {log}\n", encoding="utf-8")
@@ -438,6 +442,16 @@ def test_backup_cancel_leaves_nothing(sd, tmp_path, stage):
     b = bk.Backup(card(), sd, str(pc), bk.SCOPE_ALL, lambda s: s.stage == stage and cancelled.set(), cancelled)
     with pytest.raises(inst.Cancelled):
         b.run()
+    assert list(pc.iterdir()) == []
+
+
+def test_backup_failure_leaves_nothing(sd, tmp_path, monkeypatch):
+    from bigfoston_installer.core import backup as bk
+    monkeypatch.setattr(bk, "verify", lambda dest, report: ["mapa.fbl: diferente do original"])
+    pc = tmp_path / "pc"
+    pc.mkdir()
+    with pytest.raises(StorageError, match="não confere"):
+        bk.Backup(card(), sd, str(pc), bk.SCOPE_ALL, lambda s: None).run()
     assert list(pc.iterdir()) == []
 
 

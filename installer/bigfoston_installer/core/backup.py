@@ -66,18 +66,21 @@ class Backup:
             raise Cancelled()
 
     def run(self) -> str:
-        try:
-            return self._run()
-        except Cancelled:
-            shutil.rmtree(self.dest, ignore_errors=True)      # uma cópia pela metade não é um backup
-            raise
-
-    def _run(self) -> str:
         files, total = plan(self.mount, self.scope)
         st = os.statvfs(os.path.dirname(self.dest) or ".")
         if st.f_bavail * st.f_frsize < total + (16 << 20):
             raise StorageError("Não há espaço suficiente no computador para o backup.")
-        os.makedirs(os.path.join(self.dest, "files"))
+        os.makedirs(self.dest)
+        try:
+            self._copy_and_verify(files, total)
+        except BaseException:
+            shutil.rmtree(self.dest, ignore_errors=True)      # uma cópia pela metade não é um backup
+            raise
+        self.report(Step("done", "Backup feito e conferido", total, total))
+        return self.dest
+
+    def _copy_and_verify(self, files: list[str], total: int) -> None:
+        os.mkdir(os.path.join(self.dest, "files"))
         index, done = {}, 0
         for rel in files:
             src = os.path.join(self.mount, rel)
@@ -98,15 +101,15 @@ class Backup:
                 "files": index}
         with open(os.path.join(self.dest, "backup.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=1, ensure_ascii=False)
+
         def verify_step(step: Step):
             self._check_cancel()
             self.report(step)
+
         problems = verify(self.dest, verify_step)
         if problems:
             raise StorageError("O backup não confere: " + problems[0])
         self._check_cancel()
-        self.report(Step("done", "Backup feito e conferido", total, total))
-        return self.dest
 
 
 def verify(dest: str, report: Callable[[Step], None] | None = None) -> list[str]:

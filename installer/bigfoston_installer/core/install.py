@@ -214,8 +214,9 @@ def verify_card(storage: Storage, card: Card, report: Report) -> list[str]:
     info = st["prepared"]
     if not info:
         return ["O cartão não tem uma versão do BigFoston OS preparada (install.json)."]
+    files = info.get("files", {})
     # o agente anota o resultado no update.log e tira a pasta update/ do lugar; sem ela, a última linha
-    # diz se o sistema preparado chegou à memória interna
+    # diz se o sistema preparado (os 16 primeiros dígitos do zImage) chegou à memória interna
     last = st["last_update"] or ""
     on_card = os.path.isdir(os.path.join(base, "update"))
     if on_card and not st["pending_update"]:
@@ -224,7 +225,8 @@ def verify_card(storage: Storage, card: Card, report: Report) -> list[str]:
         problems.append(f"O FOSTON recusou a última atualização: {last}")
     elif not on_card and "APLICADA" not in last:
         problems.append("Falta a pasta update, e o FOSTON não anotou que a aplicou.")
-    files = info.get("files", {})
+    elif not on_card and not last.endswith(files.get("zImage", "?")[:16]):
+        problems.append(f"A última versão que o FOSTON aplicou não é a preparada neste cartão: {last}")
     for name, sha in files.items():
         if name not in ("bfagent.exe", "zImage", "initrd.img", "fs707dc.dtb"):
             problems.append(f"install.json cita um arquivo desconhecido: {name}")

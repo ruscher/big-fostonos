@@ -111,7 +111,9 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.toasts.set_child(self.nav)
         self.set_content(self.toasts)
         self.nav.add(self.home_page())
-        self.writing = False           # o cartão está sendo gravado: fechar pergunta antes
+        self.cancel_run: threading.Event | None = None     # o preparo em curso; fechar pergunta antes
+        self.installer: inst.Installer | None = None
+        self.quitting = False
         self.connect("close-request", self.on_close_request)
 
     # ------------------------------------------------------------ utilidades
@@ -129,22 +131,42 @@ class InstallerWindow(Adw.ApplicationWindow):
         Gtk.UriLauncher(uri=uri).launch(self, None, None, None)
 
     def on_close_request(self, *_a) -> bool:
-        if not self.writing:
+        if not self.cancel_run:
             self.set_package(None)
             return False
-        d = Adw.AlertDialog(heading=_("O cartão está sendo gravado"),
-                            body=_("Fechar agora interrompe a gravação e deixa o cartão incompleto."))
-        d.add_response("wait", _("Continuar gravando"))
-        d.add_response("close", _("Fechar mesmo assim"))
-        d.set_response_appearance("close", Adw.ResponseAppearance.DESTRUCTIVE)
+        if self.finishing():
+            self.toast(_("O cartão está sendo finalizado: espere terminar para fechar."))
+            return True
+        if self.get_visible_dialog():          # a libadwaita fecha o aviso aberto; não empilhe outro
+            return True
+        d = Adw.AlertDialog(heading=_("Cancelar e fechar?"),
+                            body=_("O cartão ainda está sendo preparado. Cancelar deixa o cartão como estava."))
+        d.add_response("wait", _("Continuar"))
+        d.add_response("quit", _("Cancelar e fechar"))
+        d.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
+        d.set_close_response("wait")
 
         def resp(_d, rid):
-            if rid == "close":
-                self.writing = False
-                self.close()
+            if rid != "quit":
+                return
+            self.quitting = True
+            if self.cancel_run:
+                self.cancel_run.set()
+            else:
+                self.end_run()
         d.connect("response", resp)
         d.present(self)
         return True
+
+    def finishing(self) -> bool:
+        return self.installer is not None and self.installer.committing
+
+    def end_run(self):
+        """O preparo acabou: a janela que esperava por ele para fechar fecha agora."""
+        self.cancel_run = self.installer = None
+        if self.quitting:
+            self.set_package(None)
+            self.destroy()                     # close() só fecharia o aviso, se ele ainda estiver saindo
 
     def set_package(self, package):
         """Troca o pacote escolhido e apaga a pasta temporária do anterior."""
@@ -415,6 +437,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         def chosen(path):
             spinner.set_visible(True)
             spinner.start()
+            page.next_button.set_sensitive(False)
 
             def work():
                 pkg = open_package(path)
@@ -577,7 +600,7 @@ class InstallerWindow(Adw.ApplicationWindow):
                     chk.set_active(True)
             if not n_good:
                 r = action_row(title=_("Nenhum cartão encontrado"),
-                                  subtitle=_("Coloque o cartão SD no leitor. Ele aparece aqui sozinho."))
+                               subtitle=_("Coloque o cartão SD no leitor. Ele aparece aqui sozinho."))
                 r.add_prefix(Gtk.Image(icon_name="media-flash-symbolic"))
                 good.add(r)
                 rows.append((good, r))
@@ -724,6 +747,7 @@ class InstallerWindow(Adw.ApplicationWindow):
 
     def progress_page(self):
         s = self.state
+        package = s.package
         page = Page(_("Preparando o cartão"), "progress", _("Cancelar"))
         page.set_can_pop(False)
         page.next_button.remove_css_class("suggested-action")
@@ -740,7 +764,6 @@ class InstallerWindow(Adw.ApplicationWindow):
         page.add(exp)
         t0 = {"t": time.monotonic(), "stage": None, "last": 0.0}
         cancelled = threading.Event()  # um só pedido para o backup e a gravação
-        job = {"installer": None}
 
         def log(text):
             line = time.strftime("%H:%M:%S ") + text
@@ -781,7 +804,7 @@ class InstallerWindow(Adw.ApplicationWindow):
             GLib.idle_add(on_step, step)
 
         def cancel(*_a):
-            if job["installer"] and job["installer"].committing:
+            if self.finishing():
                 self.toast(_("Não dá para cancelar agora: o cartão está sendo finalizado."))
             else:
                 cancelled.set()
@@ -795,19 +818,18 @@ class InstallerWindow(Adw.ApplicationWindow):
                 b = bk.Backup(s.card, mount, s.backup_dest, s.backup_scope, report, cancelled)
                 s.backup_done = b.run()
                 GLib.idle_add(log, _("Backup em ") + s.backup_done)
-            ins = inst.Installer(self.storage, s.card, s.package, report, cancelled)
-            job["installer"] = ins
+            ins = inst.Installer(self.storage, s.card, package, report, cancelled)
+            self.installer = ins
             info = ins.run()
             self.storage.eject(ins.card)
             return info
 
         def done(info):
-            self.writing = False
             log(_("Cartão preparado, conferido e ejetado"))
             self.push(self.guide_page(GUIDE_INSTALL if s.mode == "install" else GUIDE_UPDATE, final=True))
+            self.end_run()
 
         def fail(e):
-            self.writing = False
             page.set_can_pop(True)
             page.next_button.disconnect(cancel_handler)
             page.next_button.set_label(_("Voltar"))
@@ -816,11 +838,14 @@ class InstallerWindow(Adw.ApplicationWindow):
             if isinstance(e, inst.Cancelled):
                 stage.set_text(_("Cancelado: o cartão ficou como estava."))
                 log(_("Cancelado"))
+                self.end_run()
                 return
+            self.quitting = False              # um erro fica na tela
+            self.end_run()
             stage.set_text(_("Não foi possível preparar o cartão"))
             log(f"ERRO: {e}")
             self.error(_("Não foi possível preparar o cartão"), e)
-        self.writing = True
+        self.cancel_run = cancelled
         run_bg(work, done, fail)
         return page
 

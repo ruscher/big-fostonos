@@ -261,8 +261,9 @@ def confirm(w):
     w.get_visible_dialog().close()
 
 
-def test_cancel_while_checking_backup(win, release_dir, monkeypatch):
-    """Guards: recovery: Cancelar na conferência do backup não deixa gravar o cartão."""
+@pytest.fixture
+def checking_backup(win, release_dir, monkeypatch):
+    """O preparo parado na conferência do backup, até o teste soltar."""
     from bigfoston_installer.core import backup as bk
     w, _st, sd = win
     checking, go_on = threading.Event(), threading.Event()
@@ -274,15 +275,43 @@ def test_cancel_while_checking_backup(win, release_dir, monkeypatch):
         return real(dest, report)
     monkeypatch.setattr(bk, "verify", slow_verify)
     to_summary(w, release_dir)
-    w.state.backup_dest = os.path.join(os.path.dirname(sd), "pc")
+    pc = os.path.join(os.path.dirname(sd), "pc")
+    w.state.backup_dest = pc
     confirm(w)
     assert wait_for(checking.is_set)
+    yield w, sd, pc, go_on
+    go_on.set()
+
+
+def untouched(sd, pc):
+    return not os.path.exists(os.path.join(sd, "BigFoston", "update")) and os.listdir(pc) == []
+
+
+def test_cancel_while_checking_backup(checking_backup):
+    """Guards: recovery: Cancelar na conferência do backup não deixa gravar o cartão."""
+    w, sd, pc, go_on = checking_backup
     page = top(w)
     page.next_button.emit("clicked")
     go_on.set()
     assert wait_for(page.get_can_pop)
-    assert not os.path.exists(os.path.join(sd, "BigFoston", "update"))
-    assert not w.writing
+    assert untouched(sd, pc) and w.cancel_run is None
+
+
+def test_close_while_preparing(checking_backup):
+    """Guards: recovery: fechar o aviso ou insistir no X não abandona o preparo; confirmar cancela e fecha."""
+    w, sd, pc, go_on = checking_backup
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.close()                                               # o X de novo só fecha o aviso, como o Esc
+    assert wait_for(lambda: w.get_visible_dialog() is None)
+    assert w.get_mapped() and not w.cancel_run.is_set()
+    w.close()
+    assert wait_for(lambda: isinstance(w.get_visible_dialog(), Adw.AlertDialog))
+    w.get_visible_dialog().emit("response", "quit")
+    assert w.get_mapped() and w.cancel_run.is_set()
+    go_on.set()
+    assert wait_for(lambda: not w.get_mapped())
+    assert untouched(sd, pc)
 
 
 def test_card_removed_after_choice(win, release_dir):
@@ -301,15 +330,6 @@ def test_card_removed_after_choice(win, release_dir):
     page = top(w)
     assert wait_for(page.get_can_pop)
     assert "removido" in w.get_visible_dialog().get_body()
-
-
-def test_close_while_writing_asks(win):
-    w, _st, _sd = win
-    w.writing = True
-    w.close()
-    pump()
-    assert w.get_mapped() and isinstance(w.get_visible_dialog(), Adw.AlertDialog)
-    w.writing = False
 
 
 def test_repair_and_restore(win, release_dir):
