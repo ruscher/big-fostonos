@@ -1,8 +1,8 @@
+<h1 align="center">BigFoston OS</h1>
+
 <div align="center">
 
 ![BigFoston OS: Linux no navegador GPS FOSTON FS-707DC](docs/art/banner.png)
-
-# BigFoston OS
 
 **Um Linux completo para o navegador GPS FOSTON FS-707DC, em Dual Boot com o Windows CE original.**
 **Instala pelo cartão SD, sem gravar firmware, sem abrir o aparelho e com volta garantida.** 🐧
