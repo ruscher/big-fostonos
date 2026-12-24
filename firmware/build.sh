@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
 done
 
 mkdir -p "$B"
-export BR2_DL_DIR=${BR2_DL_DIR:-$B/dl}
+export BR2_DL_DIR="${BR2_DL_DIR:-$B/dl}"
 mkdir -p "$BR2_DL_DIR"
 TAR=$BR2_DL_DIR/buildroot-$BR_VER.tar.xz
 if [ ! -f "$TAR" ] || ! echo "$BR_SHA  $TAR" | sha256sum -c --quiet - 2>/dev/null; then
@@ -51,13 +51,13 @@ if [ "$RELEASE" = 1 ]; then
     # nunca a chave de quem compila numa imagem pública (daria root em todo FOSTON instalado)
     export BIGFOSTON_SSH_PUBKEY=/dev/null/x BIGFOSTON_SSH_HOSTKEY=/dev/null/x
 fi
-BR="make -C $B/buildroot-$BR_VER O=$B/$OUT BR2_EXTERNAL=$R/firmware/buildroot"
-[ -f "$B/$OUT/.config" ] || $BR "$CONFIG"
+br() { make -C "$B/buildroot-$BR_VER" "O=$B/$OUT" "BR2_EXTERNAL=$R/firmware/buildroot" "$@"; }
+[ -f "$B/$OUT/.config" ] || br "$CONFIG"
 if [ $# -gt 0 ]; then
-    $BR "$@"
+    br "$@"
     exit 0
 fi
-$BR
+br
 echo "imagens: $B/$OUT/images/bigfoston"
 
 if [ "$RELEASE" = 1 ] && [ "$OUT" = out ]; then

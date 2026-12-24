@@ -18,29 +18,33 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/builder"
 VENV="$HERE/../../firmware/build/venv-osm/bin/python"
 WATERZIP="$HERE/../../firmware/build/osm/agua/water-polygons-split-4326.zip"
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 D="$OUT/big-gps"
-mkdir -p "$D/mapas" "$D/rotas" "$D/busca" "$D/alertas" "$D/voz" "$OUT/tmp"
+mkdir -p "$D/mapas" "$D/rotas" "$D/busca" "$D/alertas" "$D/voz"
+WORK=$(mktemp -d "$OUT/tmp.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 1' HUP INT TERM
 make -C "$B" >/dev/null
-BB=""; [ -n "$BBOX" ] && BB="--bbox=$BBOX"
 WATER=""
 if [ -n "$BBOX" ] && [ -f "$WATERZIP" ]; then
-    "$VENV" -I "$HERE/water-extract.py" "$WATERZIP" "$OUT/tmp/agua.bin" --bbox="$BBOX"
-    WATER="--water=$OUT/tmp/agua.bin"
+    "$VENV" -I "$HERE/water-extract.py" "$WATERZIP" "$WORK/agua.bin" --bbox="$BBOX"
+    WATER="$WORK/agua.bin"
 fi
 echo "== mapa"
-rm -rf "$OUT/tmp/spill" && mkdir -p "$OUT/tmp/spill"
-"$B/bgmap-build" "$IN" "$OUT/tmp/x.bgm" $BB $WATER --spill="$OUT/tmp/spill,16"
+mkdir "$WORK/spill"
+"$B/bgmap-build" "$IN" "$WORK/x.bgm" ${BBOX:+"--bbox=$BBOX"} ${WATER:+"--water=$WATER"} --spill="$WORK/spill,16"
 rm -f "$D/mapas/$NAME"*.bgm
-"$B/bgmap-merge" "$D/mapas/$NAME.bgm" "$OUT/tmp/spill"/part-*.bgm
-rm -rf "$OUT/tmp/spill"
+"$B/bgmap-merge" "$D/mapas/$NAME.bgm" "$WORK/spill"/part-*.bgm
+rm -rf "$WORK/spill"
 echo "== faixas (turn:lanes)"
-"$B/bglanes-build" "$IN" "$D/rotas/$NAME.bgl" $BB
+"$B/bglanes-build" "$IN" "$D/rotas/$NAME.bgl" ${BBOX:+"--bbox=$BBOX"}
 echo "== limites de velocidade (maxspeed)"
-"$B/bgspeed-build" "$IN" "$D/rotas/$NAME.bgk" $BB
+"$B/bgspeed-build" "$IN" "$D/rotas/$NAME.bgk" ${BBOX:+"--bbox=$BBOX"}
 echo "== alertas (semáforos, radares, lombadas, passagens de nível)"
-"$B/bgalert-build" "$IN" "$D/alertas/$NAME.bga" $BB
+"$B/bgalert-build" "$IN" "$D/alertas/$NAME.bga" ${BBOX:+"--bbox=$BBOX"}
 echo "== busca"
-"$B/bgsearch-build" "$IN" "$D/busca/$NAME.bgs" $BB
+"$B/bgsearch-build" "$IN" "$D/busca/$NAME.bgs" ${BBOX:+"--bbox=$BBOX"}
 for p in car:carro moto:moto bike:bicicleta foot:ape; do
     echo "== rotas ${p#*:}"
     "$B/bgroute-build" "$IN" "$D/rotas/$NAME-${p#*:}.bgr" --profile "${p%%:*}"
@@ -51,10 +55,10 @@ echo "== voz (Piper pt_BR-faber-medium)"
 rm -rf "$D/voz/espeak-ng-data"
 NOMES=""
 if [ "${VOZ_NOMES:-0}" = 1 ] && [ -n "$BBOX" ]; then
-    "$B/bgvoice-names" "$IN" "$OUT/tmp/nomes.txt" --bbox="$BBOX"
-    NOMES="--nomes $OUT/tmp/nomes.txt"
+    "$B/bgvoice-names" "$IN" "$WORK/nomes.txt" --bbox="$BBOX"
+    NOMES="$WORK/nomes.txt"
 fi
-"$HERE/make-faber-voice.py" "$D/voz/faber.bgv" $NOMES
-rm -rf "$OUT/tmp"
-(cd "$D" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
+"$HERE/make-faber-voice.py" "$D/voz/faber.bgv" ${NOMES:+--nomes "$NOMES"}
+(cd "$D" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > "$WORK/SHA256SUMS")
+mv "$WORK/SHA256SUMS" "$D/SHA256SUMS"
 du -sh "$D"/*
