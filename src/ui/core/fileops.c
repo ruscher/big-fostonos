@@ -1,6 +1,7 @@
 /* fileops.c — ver fileops.h. */
 #define _DEFAULT_SOURCE
 #include "fileops.h"
+#include "i18n.h"
 #include "settings.h"
 #include <dirent.h>
 #include <errno.h>
@@ -65,9 +66,9 @@ static void set_err(char *err, size_t n, const char *what, int e)
 bool fo_mkdir(const char *dir, const char *name, char *err, size_t n)
 {
     char p[1024];
-    if(!fo_valid_name(name)) { snprintf(err, n, "nome inválido"); return false; }
-    if(!fo_writable(dir)) { snprintf(err, n, "local só de leitura"); return false; }
-    if(snprintf(p, sizeof p, "%s/%s", dir, name) >= (int)sizeof p) { snprintf(err, n, "caminho longo demais"); return false; }
+    if(!fo_valid_name(name)) { snprintf(err, n, "%s", tr(S_FILES_E_NAME)); return false; }
+    if(!fo_writable(dir)) { snprintf(err, n, "%s", tr(S_FILES_E_READONLY)); return false; }
+    if(snprintf(p, sizeof p, "%s/%s", dir, name) >= (int)sizeof p) { snprintf(err, n, "%s", tr(S_FILES_E_LONG)); return false; }
     if(mkdir(p, 0755)) { set_err(err, n, name, errno); return false; }
     sync();
     return true;
@@ -76,14 +77,14 @@ bool fo_mkdir(const char *dir, const char *name, char *err, size_t n)
 bool fo_rename(const char *path, const char *new_name, char *err, size_t n)
 {
     char dir[1024], p[1024];
-    if(!fo_valid_name(new_name)) { snprintf(err, n, "nome inválido"); return false; }
+    if(!fo_valid_name(new_name)) { snprintf(err, n, "%s", tr(S_FILES_E_NAME)); return false; }
     snprintf(dir, sizeof dir, "%s", path);
     char *s = strrchr(dir, '/');
-    if(!s) { snprintf(err, n, "caminho inválido"); return false; }
+    if(!s) { snprintf(err, n, "%s", tr(S_FILES_E_PATH)); return false; }
     *s = 0;
-    if(!fo_writable(dir[0] ? dir : "/")) { snprintf(err, n, "local só de leitura"); return false; }
-    if(snprintf(p, sizeof p, "%s/%s", dir, new_name) >= (int)sizeof p) { snprintf(err, n, "caminho longo demais"); return false; }
-    if(!access(p, F_OK)) { snprintf(err, n, "já existe \"%s\"", new_name); return false; }
+    if(!fo_writable(dir[0] ? dir : "/")) { snprintf(err, n, "%s", tr(S_FILES_E_READONLY)); return false; }
+    if(snprintf(p, sizeof p, "%s/%s", dir, new_name) >= (int)sizeof p) { snprintf(err, n, "%s", tr(S_FILES_E_LONG)); return false; }
+    if(!access(p, F_OK)) { snprintf(err, n, tr(S_FILES_E_EXISTS), new_name); return false; }
     if(rename(path, p)) { set_err(err, n, new_name, errno); return false; }
     sync();
     return true;
@@ -286,28 +287,28 @@ bool fo_start(fo_op_t op, const char *src, const char *dst, char *err, size_t n)
     pthread_mutex_lock(&lock);
     bool busy = st.state == FO_RUNNING;
     pthread_mutex_unlock(&lock);
-    if(busy) { snprintf(err, n, "outra operação em curso"); return false; }
+    if(busy) { snprintf(err, n, "%s", tr(S_FILES_E_BUSY)); return false; }
     if(!realpath(src, rs)) { set_err(err, n, src, errno); return false; }
     if(op == FO_DELETE || op == FO_MOVE) {
         char parent[PATH_MAX];
         snprintf(parent, sizeof parent, "%s", rs);
         char *s = strrchr(parent, '/');
         if(s) *s = 0;
-        if(!fo_writable(parent[0] ? parent : "/")) { snprintf(err, n, "local de origem só de leitura"); return false; }
+        if(!fo_writable(parent[0] ? parent : "/")) { snprintf(err, n, "%s", tr(S_FILES_E_SRC_READONLY)); return false; }
     }
     if(op != FO_DELETE) {
-        if(!realpath(dst, rd) || !fo_writable(rd)) { snprintf(err, n, "destino só de leitura"); return false; }
-        if(under(rd, rs)) { snprintf(err, n, "não dá para copiar uma pasta para dentro dela mesma"); return false; }
+        if(!realpath(dst, rd) || !fo_writable(rd)) { snprintf(err, n, "%s", tr(S_FILES_E_DST_READONLY)); return false; }
+        if(under(rd, rs)) { snprintf(err, n, "%s", tr(S_FILES_E_INSIDE)); return false; }
         struct statvfs v;
         long long need = measure(rs, false);
         if(op == FO_COPY && !statvfs(rd, &v) && (long long)v.f_bavail * (long long)v.f_frsize < need) {
-            snprintf(err, n, "espaço insuficiente no destino");
+            snprintf(err, n, "%s", tr(S_FILES_E_SPACE));
             return false;
         }
     }
     if(snprintf(src_path, sizeof src_path, "%s", rs) >= (int)sizeof src_path ||
        snprintf(dst_dir, sizeof dst_dir, "%s", op == FO_DELETE ? "" : rd) >= (int)sizeof dst_dir) {
-        snprintf(err, n, "caminho longo demais");
+        snprintf(err, n, "%s", tr(S_FILES_E_LONG));
         return false;
     }
     pthread_mutex_lock(&lock);
@@ -326,7 +327,7 @@ bool fo_start(fo_op_t op, const char *src, const char *dst, char *err, size_t n)
         pthread_mutex_lock(&lock);
         st.state = FO_IDLE;
         pthread_mutex_unlock(&lock);
-        snprintf(err, n, "não foi possível iniciar");
+        snprintf(err, n, "%s", tr(S_FILES_E_START));
         return false;
     }
     pthread_attr_destroy(&at);
