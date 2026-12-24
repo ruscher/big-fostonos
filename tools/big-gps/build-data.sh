@@ -10,6 +10,7 @@
 # Para regiões grandes o mapa é feito em blocos (uma leitura do extrato).
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
+unset CDPATH                    # com ela, cd também escreve o caminho na saída
 IN=${1:?uso: build-data.sh IN.osm.pbf SAIDA NOME [BBOX]}
 OUT=${2:?saída}
 NAME=${3:?nome}
